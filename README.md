@@ -1,5 +1,7 @@
 # ByteBandit OS - Getting Started
 
+<p align="center"><img src="assets/bytebandit-logo.svg" alt="ByteBandit OS logo" width="600"></p>
+
 ## Overview
 
 ByteBandit OS is a modular, educational x86 operating system kernel built from scratch. It focuses on correctness, maintainability, and clear architecture over feature completeness.
