@@ -176,6 +176,9 @@ The bootloader:
 | `run` | Build and boot in QEMU |
 | `debug` | Boot in QEMU with GDB server (-s -S) |
 | `disasm` | Generate kernel disassembly |
+| `user-smoke` | Build the minimal ring-3 smoke ELF |
+| `smoke-image` | Create a ByteFS image containing `/bin/smoke` |
+| `test-smoke` | Verify user ELF launch, exit, and console return in QEMU |
 | `clean` | Remove build artifacts |
 | `info` | Show build configuration |
 

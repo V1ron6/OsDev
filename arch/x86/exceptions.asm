@@ -199,9 +199,10 @@ _exception_common:
     mov [ebp + 8], ecx
 
   .frame_ready:
-    mov [esp + 64], ebp
+    ; Reuse discarded saved-segment slots from the faulting task.
+    mov [esp], ebp
     mov edx, [edi + 20]
-    mov [esp + 68], edx
+    mov [esp + 4], edx
 
     mov eax, [edi + 0]
     mov ebx, [edi + 4]
@@ -209,8 +210,8 @@ _exception_common:
     mov edx, [edi + 12]
     mov ebp, [edi + 28]
     mov esi, [edi + 16]
-    mov edi, [esp + 68]
-    mov esp, [esp + 64]
+    mov edi, [esp + 4]
+    mov esp, [esp]
     iret
     
   .return_current:

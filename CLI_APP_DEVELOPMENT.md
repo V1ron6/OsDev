@@ -77,6 +77,8 @@ provide their own startup entry point until the ByteBandit C runtime is added.
 exits through `int 0x80` for scheduler and syscall-path validation. Run
 `make smoke-image` to place it at `/bin/smoke` in a fresh ByteFS image, then
 boot with `output/bytebandit-smoke-data.img` and enter `exec /bin/smoke`.
+Run `make test-smoke` to automate the QEMU launch, exit, and console-resumption
+check.
 
 Version `0.3` adds Linux-style user identity tracking and VFS permission checks
 so user code can query runtime metadata and manage access on a Unix-like model

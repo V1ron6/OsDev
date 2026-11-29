@@ -110,9 +110,10 @@ _irq_common:
     mov [ebp + 8], ecx
 
   .frame_ready:
-    mov [esp + 64], ebp       ; Preserve target ESP across register restore.
+    ; Reuse discarded saved-segment slots; preserve the interrupted stack.
+    mov [esp], ebp
     mov edx, [edi + 20]
-    mov [esp + 68], edx       ; Keep target EDI until the context pointer is free.
+    mov [esp + 4], edx
 
     mov eax, [edi + 0]
     mov ebx, [edi + 4]
@@ -120,8 +121,8 @@ _irq_common:
     mov edx, [edi + 12]
     mov ebp, [edi + 28]
     mov esi, [edi + 16]
-    mov edi, [esp + 68]
-    mov esp, [esp + 64]
+    mov edi, [esp + 4]
+    mov esp, [esp]
     iret
 
   .return_current:

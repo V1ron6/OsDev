@@ -1,7 +1,8 @@
 # ByteBandit OS - Phase 4 Progress
 
-**Updated**: 2026-11-16
-**Status**: Active implementation with preemptive context handoff and user-fault isolation in place; reproducible end-to-end ELF smoke validation is the current milestone
+**Updated**: 2026-11-29
+**Status**: Ring-3 ELF launch, `int 0x80` exit, and return to the kernel console
+pass the QEMU smoke test; broader process-runtime validation remains active
 
 ## Scope
 
@@ -70,40 +71,35 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
 The project currently builds successfully with the repo's real toolchain. Fresh verification:
 
 ```bash
-cd /workspaces/OsDev && make clean && make
+make clean && make test-smoke
 ```
 
-Result: the kernel, ISO image, and boot artifacts were produced successfully, and `output/bytebandit.iso` was generated. The build still emits warnings, but there were no fatal compiler or linker errors during the full build.
+Result: the kernel, ISO, smoke ELF, and seeded ByteFS image built successfully.
+QEMU ran the ELF in ring 3, observed `exit(0)`, and confirmed the console
+resumed without a CPU exception. Existing compiler and linker warnings remain
+non-fatal.
+
+## Verified Milestone
+
+### End-to-end smoke launch
+
+`make test-smoke` builds a seeded image, boots it, issues `exec /bin/smoke` at
+the serial console, verifies the task exits through `int 0x80`, and confirms
+the kernel console resumes without a CPU exception. The switch path preserves
+the interrupted kernel stack in the IRQ frame instead of using memory above
+that frame for temporary state.
+
+```bash
+make clean && make test-smoke
+```
 
 ## Remaining Work
 
-### Current milestone: end-to-end smoke launch
-
-Build a seeded image, boot it, and issue `exec /bin/smoke` at the serial
-console. Success requires a ring-3 transition, `int 0x80` exit, scheduler
-handoff to the idle task, and deferred task cleanup without a CPU exception.
-
-```bash
-make clean && make all user-smoke smoke-image
-qemu-system-i386 -boot order=d -display none \
-  -cdrom output/bytebandit.iso \
-  -drive format=raw,file=output/bytebandit-smoke-data.img -serial stdio
-```
-
-At the `bb>` prompt, enter `exec /bin/smoke`. A CPU exception indicates that
-the milestone is not complete.
-
-The largest remaining gap is the transition from a runnable kernel skeleton into a truly safe multi-process runtime. The concrete items still open are:
-
-- Complete the timer interrupt → scheduler context switch path
-- Restore saved `CR3`, `ESP`, and register state during preemption
-- Reconcile user and kernel page directories correctly during task switches
-- Remove terminated tasks from all queues and reclaim scheduler metadata safely
-- Complete user-mode `IRET` return flow for ELF tasks without crashing the kernel
-- Handle page faults and general protection faults in a controlled way
-- Fully implement user process creation and waiting semantics (`bb_spawn`, `bb_wait`, `bb_open`, `bb_close`)
-- Add address-space teardown and frame ownership tracking for task exit
-- Add richer persistent block storage and filesystem directory indexing while preserving the inode API contract
+Remaining process-runtime work includes stress testing preemption across multiple
+user tasks, completing address-space and page-table reclamation, implementing
+controlled user page-fault recovery, and completing argument and descriptor
+semantics for user process APIs. The heap allocator's `kfree()` is also still
+unimplemented, so task metadata is not yet fully reclaimed.
 
 ## Latest Development Changes
 
@@ -118,11 +114,12 @@ The scheduler transition path was extended in three related areas:
   it refuses to reclaim the current task or any task that has not entered the
   dying state.
 
-The IRQ context-switch assembly retains the selected task's target stack
-pointer while restoring registers and constructing the return frame. Full
-post-switch reclamation and a non-halting syscall exit handoff remain open
-because the current syscall entry path still needs a scheduler-aware return
-frame transition.
+The first end-to-end run exposed that IRQ context switching wrote temporary
+restore values above the saved interrupt frame, overwriting the suspended
+kernel stack. The IRQ, syscall, and exception switch paths now keep these
+values in saved-register slots that are discarded during the switch.
+`make test-smoke` guards the kernel-to-user-to-kernel return path and fails on
+CPU exceptions or a kernel panic.
 
 ## Risk Areas
 

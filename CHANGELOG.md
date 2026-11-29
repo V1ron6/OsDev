@@ -3,7 +3,7 @@
 All notable ByteBandit OS development milestones are recorded here. Dates are
 based on the repository history and the project progress reports.
 
-## [Unreleased] - 2026-11-16
+## [Unreleased] - 2026-11-29
 
 ### Added
 
@@ -11,6 +11,10 @@ based on the repository history and the project progress reports.
 - Added validation and installation of the `i686-elf-*` toolchain wrappers used
   by the Makefile.
 - Added this changelog to preserve the project history and current state.
+- Fixed interrupt context switching so restore scratch values do not overwrite
+  the suspended kernel stack.
+- Added `make test-smoke` to verify ring-3 ELF launch, syscall exit, and
+  successful return to the serial console in QEMU.
 
 ### Current state
 
@@ -43,9 +47,9 @@ based on the repository history and the project progress reports.
 - Versioned ISO generation, persistent ByteFS storage, an operator shell,
   permissions, registry persistence, syscalls, user-mode scaffolding, task
   lifecycle tracking, and scheduler bookkeeping are implemented.
-- The final Phase 4 runtime work remains: safe preemptive user-task switching,
-  scheduler-aware syscall exit, address-space reclamation, page-fault handling,
-  and complete spawn/wait behavior.
+- The Phase 4 runtime still needs stress testing across multiple user tasks,
+  complete address-space reclamation, controlled page-fault recovery, and
+  complete process API semantics.
 
 ## 2026-11-07
 

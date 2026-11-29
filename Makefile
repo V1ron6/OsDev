@@ -93,6 +93,9 @@ smoke-image: $(MKDISK) $(USER_SMOKE)
 	truncate -s 8M $(SMOKE_DISK)
 	$(MKDISK) $(SMOKE_DISK) $(USER_SMOKE)
 
+test-smoke: all user-smoke smoke-image
+	python3 tools/test_smoke.py
+
 $(USER_SMOKE): user/smoke.asm
 	@mkdir -p $(dir $@)
 	@echo "[ASM] $<"
@@ -240,6 +243,7 @@ info:
 	@echo "  make debug  - Run with GDB debugging enabled"
 	@echo "  make disasm - Generate kernel disassembly"
 	@echo "  make smoke-image - Create a ByteFS image containing /bin/smoke"
+	@echo "  make test-smoke - Boot and validate the ring-3 smoke task"
 	@echo "  make clean  - Remove build artifacts"
 
-.PHONY: all run debug disasm smoke-image clean info user-smoke
+.PHONY: all run debug disasm smoke-image test-smoke clean info user-smoke

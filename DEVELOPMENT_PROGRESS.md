@@ -1,8 +1,9 @@
 # ByteBandit OS Development Progress
 
-**Updated**: 2026-11-07
-**Current ISO**: `output/bytebandit-v035.iso`
-**Current phase**: Bootable kernel foundation with persistent storage and operator shell
+**Updated**: 2026-11-29
+**Current ISO**: `output/bytebandit.iso`
+**Current phase**: Ring-3 ELF smoke execution and syscall exit work; broader
+Phase 4 runtime validation remains active
 
 ## Completed
 
@@ -63,6 +64,8 @@ Implemented and documented:
 - `shutdown` exits QEMU cleanly.
 - `stat /etc/motd` reports correct metadata.
 - `sync` reports successful filesystem synchronization.
+- `make clean && make test-smoke` builds the OS and verifies that a ring-3 ELF
+  exits through `int 0x80` and returns control to the serial console.
 - `bash -n run.sh builder.sh` passes.
 - `git diff --check` passes.
 - Touched kernel files report no language-server errors.
@@ -75,9 +78,11 @@ parameters, signedness checks, and the missing GNU-stack assembler note.
 - The filesystem uses fixed-size inode slots and fixed-size file payloads.
 - The volume has no journaling or transactional recovery beyond alternating slots.
 - There is no full directory-entry index or efficient path lookup.
-- Process creation, user ELF execution, preemptive context switching, and wait
-  semantics are incomplete.
-- `syscall_exit()` still halts instead of safely switching to another task.
+- User-task launch and exit pass a single-task QEMU smoke test; multiprocess
+  preemption, complete `spawn`/`wait` semantics, and argument handling remain
+  incomplete.
+- Address-space and page-table reclamation need further validation; the heap
+  allocator's `kfree()` remains unimplemented.
 - Signals are only partially represented; full signal delivery is not implemented.
 - Keyboard input is still serial-based.
 - Registry permissions are root-only rather than per-key ownership metadata.
@@ -92,6 +97,8 @@ The timer context-switch path now preserves privilege-transition state:
   interruptions.
 - IRQ return logic constructs the appropriate three-word ring-0 or five-word
   ring-3 `IRET` frame for the selected task.
+- Context-switch scratch values now use discarded interrupt-frame slots rather
+  than overwriting the suspended kernel stack.
 - `syscall_exit()` now selects the next runnable task and transfers directly
   through the syscall entry path instead of halting the CPU.
 - Terminated tasks are now reaped on a later timer interrupt, and user-owned
@@ -115,17 +122,17 @@ The process-runtime work now includes:
 - Preserving the timer switch target stack pointer while the IRQ assembly path
   restores registers and builds the interrupt-return frame.
 
-These changes do not yet complete safe post-exit scheduling. The syscall entry
-path still requires a scheduler-aware return-frame handoff before `bb_exit()`
-can resume another task without halting.
+`make test-smoke` now exercises the kernel-to-user-to-kernel return path in
+QEMU and checks for both kernel exceptions and successful console resumption.
+This covers the basic exit handoff, not multi-process scheduling or full
+resource reclamation.
 
 ## Next course of action
 
 1. **Stabilize process runtime**
-   - Complete timer-driven context switching.
+   - Stress timer-driven context switching across multiple user tasks.
    - Save and restore registers, `ESP`, `EIP`, and `CR3` safely.
-   - Make task exit return to the scheduler instead of halting.
-   - Reclaim task stacks, page directories, and user frames.
+   - Complete reclamation of task stacks, page tables, and user frames.
 
 2. **Complete user process APIs**
    - Implement reliable `spawn`, `wait`, and `exit` behavior.
@@ -162,8 +169,8 @@ For a fast reboot without rebuilding:
 ./run.sh --no-build
 ```
 
-The latest `make clean && make` validation could not start compilation in the
-current environment because the required `nasm` executable is unavailable.
+Run `make test-smoke` after installing the documented prerequisites with
+`./setup.sh` to validate the user-task exit and console-resumption path.
 
 To intentionally reset persistent storage:
 
