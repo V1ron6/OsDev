@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
+  <title id="title">ByteBandit OS</title>
+  <desc id="desc">A cyan terminal prompt inside a pixel-styled badge, followed by the ByteBandit OS wordmark.</desc>
+  <defs>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#172554"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(18 18)">
+    <rect x="0" y="0" width="184" height="184" rx="34" fill="url(#badge)"/>
+    <path d="M34 0h30v12H46v12H18v30H6V42H0V30h18V18h16zM150 0h-30v12h18v12h28v30h12V42h6V30h-18V18h-16zM34 184h30v-12H46v-12H18v-30H6v18H0v12h18v12h16zM150 184h-30v-12h18v-12h28v-30h12v18h6v12h-18v12h-16z" fill="#38bdf8"/>
+    <rect x="34" y="34" width="116" height="116" rx="22" fill="#080f1f" stroke="#26354f" stroke-width="2"/>
+    <path d="m61 69 22 20-22 20" fill="none" stroke="#67e8f9" stroke-linecap="square" stroke-linejoin="miter" stroke-width="10"/>
+    <rect x="91" y="105" width="34" height="10" rx="2" fill="#a3e635"/>
+    <circle cx="53" cy="53" r="3" fill="#a3e635"/>
+    <circle cx="65" cy="53" r="3" fill="#38bdf8"/>
+    <circle cx="77" cy="53" r="3" fill="#818cf8"/>
+  </g>
+  <g font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <text x="235" y="112" fill="#0f172a" font-size="42" font-weight="800" letter-spacing="1.2">BYTEBANDIT</text>
+    <text x="238" y="157" fill="#0891b2" font-size="25" font-weight="700" letter-spacing="7">OPERATING SYSTEM</text>
+    <path d="M238 176h98" stroke="#a3e635" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>
