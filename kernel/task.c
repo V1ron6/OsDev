@@ -92,6 +92,12 @@ task_t *task_create(const char *name, uint32_t entry_point, uint32_t flags) {
     if (stack_frame1 == 0 || stack_frame2 == 0) {
         serial_puts("[ERROR] task_create: Out of memory for stack\n");
         task_registry_remove(task);
+        if (stack_frame1 != 0) {
+            pmm_free_frame(stack_frame1);
+        }
+        if (stack_frame2 != 0) {
+            pmm_free_frame(stack_frame2);
+        }
         kfree(task);
         return NULL;
     }
@@ -120,8 +126,7 @@ task_t *task_create(const char *name, uint32_t entry_point, uint32_t flags) {
                                            0xBFFFF000, stack_frame2,
                                            PAGE_USER_RW)) {
             serial_puts("[ERROR] task_create: user address space failed\n");
-            task_registry_remove(task);
-            kfree(task);
+            task_destroy(task);
             return NULL;
         }
         task->kernel_stack = stack_virt + (2 * PAGE_SIZE);

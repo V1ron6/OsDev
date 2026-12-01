@@ -111,18 +111,6 @@ static page_table_t *_get_page_table_in_directory(page_directory_t *directory,
     return (page_table_t *)PDE_GET_TABLE(directory->entries[dir_idx]);
 }
 
-static void *_alloc_aligned_page(void) {
-    uintptr_t raw = (uintptr_t)kmalloc(PAGE_SIZE * 2);
-    uintptr_t aligned;
-
-    if (raw == 0) {
-        return NULL;
-    }
-    aligned = (raw + PAGE_SIZE - 1) & PAGE_MASK;
-    memset((void *)aligned, 0, PAGE_SIZE);
-    return (void *)aligned;
-}
-
 /* =========================================================================
  * PAGING PUBLIC API
  * ========================================================================= */
@@ -296,14 +284,16 @@ bool paging_map_page_in_directory(page_directory_t *directory,
 
     pde = &directory->entries[dir_idx];
     if (!(pde->value & PAGE_PRESENT)) {
-        table = (page_table_t *)_alloc_aligned_page();
-        if (table == NULL) {
+        table = (page_table_t *)pmm_alloc_frame();
+        if ((uint32_t)table == 0) {
             return false;
         }
-        uint32_t table_phys = paging_get_mapping((uint32_t)table);
-        if (table_phys == 0) {
+        uint32_t table_phys = (uint32_t)table;
+        if (!paging_map_page(table_phys, table_phys, PAGE_KERNEL)) {
+            pmm_free_frame(table_phys);
             return false;
         }
+        memset(table, 0, PAGE_SIZE);
         pde->value = table_phys | PAGE_PRESENT | PAGE_WRITE;
         if (flags & PAGE_USER) {
             pde->value |= PAGE_USER;
@@ -425,22 +415,23 @@ uint32_t paging_get_page_dir(void) {
 
 uint32_t paging_create_user_directory(page_directory_t **directory) {
     page_directory_t *user_directory;
-    uint32_t physical;
 
     if (directory == NULL) {
         return 0;
     }
 
-    user_directory = (page_directory_t *)_alloc_aligned_page();
-    if (user_directory == NULL) {
-        return 0;
-    }
-
-    memcpy(user_directory, &kernel_page_dir, PAGE_SIZE);
-    physical = paging_get_mapping((uint32_t)user_directory);
+    uint32_t physical = pmm_alloc_frame();
     if (physical == 0) {
         return 0;
     }
+    if (!paging_map_page(physical, physical, PAGE_KERNEL)) {
+        pmm_free_frame(physical);
+        return 0;
+    }
+
+    user_directory = (page_directory_t *)physical;
+    memset(user_directory, 0, PAGE_SIZE);
+    memcpy(user_directory, &kernel_page_dir, PAGE_SIZE);
 
     *directory = user_directory;
     return physical;
@@ -449,6 +440,8 @@ uint32_t paging_create_user_directory(page_directory_t **directory) {
 void paging_release_user_directory(page_directory_t *directory,
                                    uint32_t shared_frame1,
                                    uint32_t shared_frame2) {
+    uint32_t directory_frame;
+
     if (directory == NULL || directory == &kernel_page_dir) {
         return;
     }
@@ -460,22 +453,43 @@ void paging_release_user_directory(page_directory_t *directory,
             continue;
         }
 
+        if (!(pde->value & PAGE_USER)) {
+            continue;
+        }
+
         page_table_t *table = (page_table_t *)PDE_GET_TABLE(*pde);
         for (uint32_t table_idx = 0; table_idx < 1024; table_idx++) {
             page_tbl_entry_t *pte = &table->entries[table_idx];
             uint32_t frame;
+            bool is_user;
 
-            if (!(pte->value & PAGE_PRESENT) ||
-                !(pte->value & PAGE_USER)) {
+            if (!(pte->value & PAGE_PRESENT)) {
                 continue;
             }
 
             frame = PTE_GET_FRAME(*pte);
+            is_user = (pte->value & PAGE_USER) != 0;
             pte->value = 0;
-            if (frame != shared_frame1 && frame != shared_frame2) {
+            if (is_user &&
+                frame != shared_frame1 && frame != shared_frame2) {
                 pmm_free_frame(frame);
             }
         }
+
+        if (pde->value & PAGE_USER) {
+            uint32_t table_frame = PDE_GET_TABLE(*pde);
+            pde->value = 0;
+            if (table_frame != 0) {
+                paging_unmap_page(table_frame);
+                pmm_free_frame(table_frame);
+            }
+        }
+    }
+
+    directory_frame = paging_get_mapping((uint32_t)directory);
+    if (directory_frame != 0) {
+        paging_unmap_page(directory_frame);
+        pmm_free_frame(directory_frame);
     }
 }
 

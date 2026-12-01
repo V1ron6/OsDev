@@ -1,6 +1,6 @@
 # ByteBandit OS Development Progress
 
-**Updated**: 2026-11-29
+**Updated**: 2026-12-01
 **Current ISO**: `output/bytebandit.iso`
 **Current phase**: Ring-3 ELF smoke execution and syscall exit work; broader
 Phase 4 runtime validation remains active
@@ -82,7 +82,8 @@ parameters, signedness checks, and the missing GNU-stack assembler note.
   preemption, complete `spawn`/`wait` semantics, and argument handling remain
   incomplete.
 - Address-space and page-table reclamation need further validation; the heap
-  allocator's `kfree()` remains unimplemented.
+  implementation and task-metadata reclamation still need broader validation;
+  the heap allocator's `kfree()` remains unimplemented.
 - Signals are only partially represented; full signal delivery is not implemented.
 - Keyboard input is still serial-based.
 - Registry permissions are root-only rather than per-key ownership metadata.
@@ -103,6 +104,19 @@ The timer context-switch path now preserves privilege-transition state:
   through the syscall entry path instead of halting the CPU.
 - Terminated tasks are now reaped on a later timer interrupt, and user-owned
   mappings are released without reclaiming shared kernel stack frames.
+- User address directories and page tables are now allocated from PMM frames,
+  replacing heap-backed page structures that could not be reclaimed safely.
+- Deferred teardown now releases user ELF mappings, private user page tables,
+  the user page directory, and the task stack frames while preserving shared
+  kernel mappings.
+- Stack allocation rollback now returns each successfully allocated stack
+  frame to the PMM when task creation fails.
+- Added and investigated multi-task preemption stress attempts. The kernel
+  teardown fix now unmaps reclaimed page-table and directory identity mappings
+  before returning their frames to the PMM.
+- The clean ring-3 smoke test passes after this fix. The longer user-loop and
+  spawn-based stress cases exposed separate sleep/spawn context faults that
+  remain under investigation.
 - Added `exec PATH` to load a ByteFS ELF image into an isolated user address
   space and enqueue it for execution.
 - User syscall buffer validation now follows the active page directory.
@@ -126,13 +140,17 @@ The process-runtime work now includes:
 QEMU and checks for both kernel exceptions and successful console resumption.
 This covers the basic exit handoff, not multi-process scheduling or full
 resource reclamation.
+The ring-3 smoke workload was rerun after the reclamation changes and
+successfully exited, tore down task 2, resumed the serial console, and accepted
+the `echo SMOKE_RETURNED` verification command.
 
 ## Next course of action
 
 1. **Stabilize process runtime**
    - Stress timer-driven context switching across multiple user tasks.
    - Save and restore registers, `ESP`, `EIP`, and `CR3` safely.
-   - Complete reclamation of task stacks, page tables, and user frames.
+   - Broaden reclamation validation across multiple users, page-table reuse,
+     task creation failures, and task metadata lifetime.
 
 2. **Complete user process APIs**
    - Implement reliable `spawn`, `wait`, and `exit` behavior.

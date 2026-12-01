@@ -1,6 +1,6 @@
 # ByteBandit OS - Phase 4 Progress
 
-**Updated**: 2026-11-29
+**Updated**: 2026-12-01
 **Status**: Ring-3 ELF launch, `int 0x80` exit, and return to the kernel console
 pass the QEMU smoke test; broader process-runtime validation remains active
 
@@ -47,6 +47,15 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
   privilege-aware return frame instead of halting indefinitely
 - Deferred reaping now removes terminated tasks after a safe context switch and
   releases their user-owned physical mappings
+- User address directories and page tables are allocated as PMM-managed 4 KiB
+  frames so teardown can reclaim them explicitly.
+- `paging_release_user_directory()` now clears only user-owned mappings,
+  releases private page tables and user frames, and preserves shared kernel
+  mappings.
+- Task creation now rolls back individually allocated stack frames when a
+  stack or user address-space allocation fails.
+- Address-space reclamation now unmaps private page-table and directory identity
+  mappings before freeing their PMM frames.
 - The operator console can now load and queue a ByteFS ELF image with
   `exec PATH`; user buffer checks use the active address space
 - `bb_spawn(path, argv)` now loads and queues an ELF child and returns its PID;
@@ -96,10 +105,10 @@ make clean && make test-smoke
 ## Remaining Work
 
 Remaining process-runtime work includes stress testing preemption across multiple
-user tasks, completing address-space and page-table reclamation, implementing
-controlled user page-fault recovery, and completing argument and descriptor
-semantics for user process APIs. The heap allocator's `kfree()` is also still
-unimplemented, so task metadata is not yet fully reclaimed.
+user tasks, broader address-space and page-table reclamation validation,
+implementing controlled user page-fault recovery, and completing argument and
+descriptor semantics for user process APIs. The heap allocator's `kfree()` is
+also still unimplemented, so task metadata is not yet fully reclaimed.
 
 ## Latest Development Changes
 
@@ -113,6 +122,11 @@ The scheduler transition path was extended in three related areas:
 - `kernel/task.c` adds `task_reap()` as a guarded post-switch cleanup boundary;
   it refuses to reclaim the current task or any task that has not entered the
   dying state.
+- `kernel/task.c` and `mm/paging.c` now reclaim user-owned frames and page
+  structures after a task exits, while keeping the task teardown deferred until
+  it is no longer the current execution context.
+- `mm/paging.c` now allocates process directories and private page tables from
+  PMM frames instead of aligned heap memory.
 
 The first end-to-end run exposed that IRQ context switching wrote temporary
 restore values above the saved interrupt frame, overwriting the suspended

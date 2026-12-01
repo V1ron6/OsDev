@@ -3,9 +3,18 @@
 All notable ByteBandit OS development milestones are recorded here. Dates are
 based on the repository history and the project progress reports.
 
-## [Unreleased] - 2026-11-29
+## [Unreleased] - 2026-12-01
 
 ### Added
+
+- Added PMM-backed process page-directory and private page-table allocation.
+- Added address-space teardown for user ELF mappings, private page tables,
+  process directories, and task stack frames.
+- Added task stack-frame rollback for partial task creation failures.
+- Documented and corrected private page-table/page-directory identity-mapping
+  reclamation discovered during multi-task stress work.
+- Verified ring-3 exit, deferred task destruction, serial-console resumption,
+  and the `SMOKE_RETURNED` marker after reclamation changes.
 
 - Added `setup.sh` for idempotent Debian/Ubuntu dependency installation.
 - Added validation and installation of the `i686-elf-*` toolchain wrappers used
