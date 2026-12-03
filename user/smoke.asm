@@ -50,9 +50,19 @@ code:
     int 0x80
     test eax, eax
     jle failed
-
-    ; Wait for the child and verify its exit status.
     mov esi, eax
+
+    ; Queue a second child before waiting so both children can be scheduled.
+    mov eax, 110
+    mov ebx, executable_path
+    mov ecx, esp
+    xor edx, edx
+    int 0x80
+    test eax, eax
+    jle failed
+    mov edi, eax
+
+    ; Wait for both children and verify their exit statuses.
     sub esp, 4
     mov eax, 111
     mov ebx, esi
@@ -63,6 +73,17 @@ code:
     jnz failed
     cmp dword [esp], 42
     jne failed
+    mov eax, 111
+    mov ebx, edi
+    mov ecx, esp
+    xor edx, edx
+    int 0x80
+    test eax, eax
+    jnz failed
+    cmp dword [esp], 42
+    jne failed
+    add esp, 4
+    add esp, 8
     xor ebx, ebx
     jmp exit_task
 

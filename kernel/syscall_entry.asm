@@ -66,12 +66,11 @@ syscall_entry:
     ; the current task.  A non-zero context switches without returning to it.
     push eax
     call syscall_select_exit_context
-    add esp, 4
     test eax, eax
     jnz .switch_task
     
     ; Restore user registers
-    ; Note: EAX not restored (contains return value)
+    ; The saved result occupies the EAX slot and is restored here.
     pop eax
     pop ebx
     pop ecx
