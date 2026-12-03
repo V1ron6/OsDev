@@ -24,8 +24,16 @@ based on the repository history and the project progress reports.
   metadata and temporary executable buffers can be reclaimed.
 - Extended `make test-smoke` with a parent/child spawn-and-wait cycle, child
   argument and exit-status checks, and console-return assertions.
-- The expanded QEMU test remains pending because its documented toolchain and
-  emulator prerequisites are unavailable in the current environment.
+- Passed the expanded QEMU smoke test with two concurrently queued children,
+  checking argument delivery, exit status 42, parent wait/reap, and
+  serial-console resumption.
+
+### Fixed
+
+- Separated user stacks from kernel interrupt stacks so syscall entry no longer
+  overwrites user arguments.
+- Preserved the syscall result on the syscall-entry stack until normal register
+  restoration, keeping the ring-3 `iret` frame aligned.
 
 - Added `setup.sh` for idempotent Debian/Ubuntu dependency installation.
 - Added validation and installation of the `i686-elf-*` toolchain wrappers used
@@ -49,7 +57,7 @@ based on the repository history and the project progress reports.
 - Added scheduler-aware syscall exit handoff so an exiting task selects a
   replacement context instead of halting in the syscall entry path.
 - Added deferred task reaping on timer interrupts, including release of
-  user-owned page frames while preserving the task's shared kernel stack.
+  user-owned page frames while preserving the task's kernel stack.
 - Added the console `exec PATH` command to load an ELF image from ByteFS and
   queue it as a user task.
 - Updated user-buffer validation to inspect the active page directory during
