@@ -92,11 +92,15 @@ The version `0.3` user wrappers expose `bb_read`, `bb_write`, `bb_close`,
 `bb_spawn(path, argv)` now loads a ByteBandit ELF image from the
 current ByteFS namespace, creates an isolated user task, inherits the caller's
 identity, queues it for execution, and returns its PID as a `bb_handle_t`.
-The `argv` pointer is reserved for argument-vector support and is currently
-accepted but not copied. `bb_wait(process, status)` blocks the caller until its child exits, then writes
-the exit code, reaps the child, and returns `BB_STATUS_OK`. It returns
-`BB_STATUS_NOT_FOUND` for a non-child handle. Application guidance and a
-complete example are in
+`argv` is copied into the child's address space and is limited to
+`BB_SPAWN_MAX_ARGS` entries of at most `BB_SPAWN_ARG_MAX - 1` bytes each. At
+ELF entry, `EAX` contains `argc` and `EBX` points to the copied,
+NULL-terminated argument vector. `bb_wait(process, status)` blocks the caller
+with timer interrupts enabled until its child exits, writes the exit code,
+reaps the child, and returns `BB_STATUS_OK`. It returns
+`BB_STATUS_NOT_FOUND` for a non-child handle. The expanded QEMU smoke workload checks argument
+delivery, exit-status collection, and parent resumption. Application
+guidance and a complete example are in
 [CLI_APP_DEVELOPMENT.md](CLI_APP_DEVELOPMENT.md).
 
 ## Serial Command Console
@@ -214,7 +218,7 @@ as later subsystems rather than being fake aliases.
 The following services are intentionally incomplete in version `0.3`:
 
 - Partitioning and a richer persistent block filesystem
-- Process creation and wait handles
+- Process-handle rights and general waitable objects (process handles are PIDs)
 - Registry persistence and access permissions
 - Signals and wait queues
 - Device discovery and permissions

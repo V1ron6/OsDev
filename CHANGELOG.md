@@ -3,7 +3,7 @@
 All notable ByteBandit OS development milestones are recorded here. Dates are
 based on the repository history and the project progress reports.
 
-## [Unreleased] - 2026-12-01
+## [Unreleased] - 2026-12-03
 
 ### Added
 
@@ -15,6 +15,17 @@ based on the repository history and the project progress reports.
   reclamation discovered during multi-task stress work.
 - Verified ring-3 exit, deferred task destruction, serial-console resumption,
   and the `SMOKE_RETURNED` marker after reclamation changes.
+- Completed bounded `argv` copying for `bb_spawn()` and defined the ELF-entry
+  argument register contract.
+- Fixed `bb_wait()` to sleep with timer interrupts enabled and added smoke
+  assertions for child exit-status collection and reaping.
+- Released temporary ELF image buffers on all process-spawn outcomes.
+- Implemented kernel-heap block reuse and adjacent-block coalescing so task
+  metadata and temporary executable buffers can be reclaimed.
+- Extended `make test-smoke` with a parent/child spawn-and-wait cycle, child
+  argument and exit-status checks, and console-return assertions.
+- The expanded QEMU test remains pending because its documented toolchain and
+  emulator prerequisites are unavailable in the current environment.
 
 - Added `setup.sh` for idempotent Debian/Ubuntu dependency installation.
 - Added validation and installation of the `i686-elf-*` toolchain wrappers used

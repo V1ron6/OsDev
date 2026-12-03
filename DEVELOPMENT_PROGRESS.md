@@ -1,9 +1,10 @@
 # ByteBandit OS Development Progress
 
-**Updated**: 2026-12-01
+**Updated**: 2026-12-03
 **Current ISO**: `output/bytebandit.iso`
-**Current phase**: Ring-3 ELF smoke execution and syscall exit work; broader
-Phase 4 runtime validation remains active
+**Current phase**: Ring-3 spawn/wait and argument support are implemented;
+expanded QEMU verification and broader Phase 4 runtime validation remain
+pending
 
 ## Completed
 
@@ -64,8 +65,8 @@ Implemented and documented:
 - `shutdown` exits QEMU cleanly.
 - `stat /etc/motd` reports correct metadata.
 - `sync` reports successful filesystem synchronization.
-- `make clean && make test-smoke` builds the OS and verifies that a ring-3 ELF
-  exits through `int 0x80` and returns control to the serial console.
+- The previous `make clean && make test-smoke` baseline verified ring-3 ELF
+  exit and console return before the latest spawn/heap changes.
 - `bash -n run.sh builder.sh` passes.
 - `git diff --check` passes.
 - Touched kernel files report no language-server errors.
@@ -78,12 +79,11 @@ parameters, signedness checks, and the missing GNU-stack assembler note.
 - The filesystem uses fixed-size inode slots and fixed-size file payloads.
 - The volume has no journaling or transactional recovery beyond alternating slots.
 - There is no full directory-entry index or efficient path lookup.
-- User-task launch and exit pass a single-task QEMU smoke test; multiprocess
-  preemption, complete `spawn`/`wait` semantics, and argument handling remain
-  incomplete.
-- Address-space and page-table reclamation need further validation; the heap
-  implementation and task-metadata reclamation still need broader validation;
-  the heap allocator's `kfree()` remains unimplemented.
+- The smoke harness now checks one spawned child, copied arguments, child
+  exit-status collection, and parent resumption; its expanded run is pending,
+  and broader multiprocess preemption/stress validation remains incomplete.
+- Address-space, page-table, and task-metadata reclamation need broader
+  validation.
 - Signals are only partially represented; full signal delivery is not implemented.
 - Keyboard input is still serial-based.
 - Registry permissions are root-only rather than per-key ownership metadata.
@@ -114,9 +114,9 @@ The timer context-switch path now preserves privilege-transition state:
 - Added and investigated multi-task preemption stress attempts. The kernel
   teardown fix now unmaps reclaimed page-table and directory identity mappings
   before returning their frames to the PMM.
-- The clean ring-3 smoke test passes after this fix. The longer user-loop and
-  spawn-based stress cases exposed separate sleep/spawn context faults that
-  remain under investigation.
+- Earlier longer user-loop and multi-task spawn stress cases exposed context
+  faults beyond the now-passing single-child smoke scenario; broader stress
+  validation remains under investigation.
 - Added `exec PATH` to load a ByteFS ELF image into an isolated user address
   space and enqueue it for execution.
 - User syscall buffer validation now follows the active page directory.
@@ -124,6 +124,16 @@ The timer context-switch path now preserves privilege-transition state:
   caller identity and return their PID as the process handle.
 - Implemented blocking `bb_wait()` with parent blocking, child-exit wakeup, and
   completed-child reaping.
+- Completed bounded `argv` copying for `bb_spawn()` and the ELF-entry register
+  contract (`EAX=argc`, `EBX=argv`).
+- Kept timer interrupts enabled while `bb_wait()` sleeps, preventing the
+  syscall interrupt gate from leaving the blocked parent unable to wake.
+- Added a parent/child QEMU smoke scenario that checks the copied argument,
+  verifies child exit status 42, and confirms the parent returns to the console.
+- Released the temporary executable image buffer on every spawn success and
+  failure path.
+- Implemented reusable, coalescing kernel-heap blocks and limited allocation
+  to the 1 MiB region mapped by `heap_init()`.
 
 The process-runtime work now includes:
 
@@ -136,13 +146,10 @@ The process-runtime work now includes:
 - Preserving the timer switch target stack pointer while the IRQ assembly path
   restores registers and builds the interrupt-return frame.
 
-`make test-smoke` now exercises the kernel-to-user-to-kernel return path in
-QEMU and checks for both kernel exceptions and successful console resumption.
-This covers the basic exit handoff, not multi-process scheduling or full
-resource reclamation.
-The ring-3 smoke workload was rerun after the reclamation changes and
-successfully exited, tore down task 2, resumed the serial console, and accepted
-the `echo SMOKE_RETURNED` verification command.
+The prior smoke workload exercised the kernel-to-user-to-kernel return path and
+console resumption. The expanded parent/child test is not yet verified because
+the current environment lacks the documented compiler wrappers, NASM, and
+QEMU; it should be run after `./setup.sh`.
 
 ## Next course of action
 
@@ -153,7 +160,7 @@ the `echo SMOKE_RETURNED` verification command.
      task creation failures, and task metadata lifetime.
 
 2. **Complete user process APIs**
-   - Implement reliable `spawn`, `wait`, and `exit` behavior.
+   - Stress `spawn`, `wait`, and `exit` across multiple concurrent children.
    - Add per-process descriptor tables instead of the current global descriptor table.
    - Finish ring-3 `IRET` entry and return paths.
    - Add controlled page-fault and general-protection-fault handling.
@@ -188,7 +195,8 @@ For a fast reboot without rebuilding:
 ```
 
 Run `make test-smoke` after installing the documented prerequisites with
-`./setup.sh` to validate the user-task exit and console-resumption path.
+`./setup.sh` to validate spawn argument delivery, wait/status handling, heap
+reclamation, and console resumption.
 
 To intentionally reset persistent storage:
 

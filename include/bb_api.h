@@ -26,6 +26,9 @@
 #define BB_O_TRUNC  0x0200
 #define BB_O_APPEND 0x0400
 
+#define BB_SPAWN_MAX_ARGS 16u
+#define BB_SPAWN_ARG_MAX  128u
+
 typedef int32_t bb_fd_t;
 typedef uint32_t bb_handle_t;
 

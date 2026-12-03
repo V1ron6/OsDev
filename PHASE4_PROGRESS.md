@@ -1,8 +1,9 @@
 # ByteBandit OS - Phase 4 Progress
 
-**Updated**: 2026-12-01
-**Status**: Ring-3 ELF launch, `int 0x80` exit, and return to the kernel console
-pass the QEMU smoke test; broader process-runtime validation remains active
+**Updated**: 2026-12-03
+**Status**: Spawn argument delivery, blocking wait/reap, and heap reclamation
+are implemented; the expanded QEMU smoke test is pending execution in an
+environment with the documented toolchain and emulator
 
 ## Scope
 
@@ -58,10 +59,11 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
   mappings before freeing their PMM frames.
 - The operator console can now load and queue a ByteFS ELF image with
   `exec PATH`; user buffer checks use the active address space
-- `bb_spawn(path, argv)` now loads and queues an ELF child and returns its PID;
-  `argv` is accepted but argument copying remains future work
-- `bb_wait(process, status)` now blocks the parent, wakes on child exit, and
-  reaps the completed child with its exit status
+- `bb_spawn(path, argv)` loads and queues an ELF child, copies a bounded
+  NULL-terminated argument vector into its user stack, and returns its PID
+- ELF entry receives `argc` in EAX and a user-space `argv` pointer in EBX
+- `bb_wait(process, status)` sleeps with timer interrupts enabled, wakes on
+  child exit, returns its exit status, and reaps the completed child
 - Task exit records the exit code through the common task lifecycle path and exposes a guarded reap entry point for post-switch cleanup
 - PIT tick/time accounting and sleep support through the API layer
 - RAM-backed VFS and registry support for console and file metadata workflows
@@ -75,28 +77,18 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
 - Operator utilities for stat, sync, sleep, and permission-aware kill
 - `bb_api_get_info()` and `bb_system_info_t` reporting for kernel stats
 
-## Verified Build State
+## Previously Verified Build Baseline
 
-The project currently builds successfully with the repo's real toolchain. Fresh verification:
+The earlier single-task smoke test passed before the spawn-argument and heap
+changes in this update. The expanded test below has not yet been executed.
 
-```bash
-make clean && make test-smoke
-```
+## Expanded Smoke Coverage
 
-Result: the kernel, ISO, smoke ELF, and seeded ByteFS image built successfully.
-QEMU ran the ELF in ring 3, observed `exit(0)`, and confirmed the console
-resumed without a CPU exception. Existing compiler and linker warnings remain
-non-fatal.
-
-## Verified Milestone
-
-### End-to-end smoke launch
-
-`make test-smoke` builds a seeded image, boots it, issues `exec /bin/smoke` at
-the serial console, verifies the task exits through `int 0x80`, and confirms
-the kernel console resumes without a CPU exception. The switch path preserves
-the interrupted kernel stack in the IRQ frame instead of using memory above
-that frame for temporary state.
+`make test-smoke` is configured to build a seeded image, boot it, issue
+`exec /bin/smoke` at the serial console, and check for a ring-3 parent/child
+spawn-and-wait cycle, argument delivery, child exit status 42, and
+kernel-console resumption. The expanded test remains pending execution in this
+environment.
 
 ```bash
 make clean && make test-smoke
@@ -104,11 +96,10 @@ make clean && make test-smoke
 
 ## Remaining Work
 
-Remaining process-runtime work includes stress testing preemption across multiple
-user tasks, broader address-space and page-table reclamation validation,
-implementing controlled user page-fault recovery, and completing argument and
-descriptor semantics for user process APIs. The heap allocator's `kfree()` is
-also still unimplemented, so task metadata is not yet fully reclaimed.
+Remaining process-runtime work includes stress testing preemption across
+multiple user tasks, broader address-space and page-table reclamation
+validation, implementing controlled user page-fault recovery, and replacing
+global file descriptors with per-process tables.
 
 ## Latest Development Changes
 
@@ -132,12 +123,22 @@ The first end-to-end run exposed that IRQ context switching wrote temporary
 restore values above the saved interrupt frame, overwriting the suspended
 kernel stack. The IRQ, syscall, and exception switch paths now keep these
 values in saved-register slots that are discarded during the switch.
-`make test-smoke` guards the kernel-to-user-to-kernel return path and fails on
-CPU exceptions or a kernel panic.
+The expanded smoke harness covers spawn argument copying, blocking wait with
+timer interrupts re-enabled, child exit-status collection, deferred cleanup,
+and the kernel-to-user-to-kernel return path; it fails on CPU exceptions or a
+panic when run.
+The kernel heap now reuses and coalesces freed blocks, and its managed range is
+limited to the 1 MiB actually mapped during initialization.
+
+The current environment lacks the `i686-elf-*` wrappers, 32-bit host headers,
+NASM, and QEMU, so `make test-smoke` could not run. Install the documented
+prerequisites with `./setup.sh`, then rerun the smoke target.
 
 ## Risk Areas
 
-The current work is stable enough to build, but the final Phase 4 milestone is still blocked by privilege transition correctness. The critical technical risk is not the build graph; it is the correctness of ring-3 context switching, page-directory restoration, and exception recovery. These are the points that determine whether a user ELF task can actually run and survive beyond a single entry.
+The new spawn/wait and heap changes still need an end-to-end run. Beyond that,
+the principal risks are multi-task preemption, page-directory restoration,
+resource reclamation under stress, and controlled exception recovery.
 
 ## Build Validation
 

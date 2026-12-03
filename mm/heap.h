@@ -1,13 +1,12 @@
 /*
  * mm/heap.h - Kernel Heap Allocator
  *
- * Simple bump allocator for early kernel memory allocation.
+ * Small first-fit allocator for early kernel memory allocation.
  * 
  * Design:
  * - Grows upward from KERNEL_HEAP_BASE (0x100000)
- * - No freeing (yet) - focus on stability
- * - Thread-safe: NO (must call with interrupts disabled)
- * - Single-threaded kernel initially
+ * - First-fit free list with adjacent-block coalescing
+ * - Allocation metadata updates are protected from timer preemption
  *
  * Future improvements:
  * - Free list allocator
@@ -39,10 +38,8 @@ void heap_init(void);
  *          NULL if allocation failed (OOM or size > remaining heap)
  *
  * Behavior:
- * - Simple bump allocator: returns next free address, advances pointer
+ * - Reuses freed blocks before extending the heap
  * - Alignment: All allocations aligned to 4 bytes
- * - No fragmentation (bump allocators don't fragment)
- * - No free (yet) - memory is never reused
  */
 void *kmalloc(size_t size);
 
@@ -56,8 +53,7 @@ void *kcalloc(size_t size);
 /**
  * kfree() - Free kernel memory
  *
- * Currently not implemented (bump allocator doesn't support freeing).
- * Will be no-op or panic until proper allocator is implemented.
+ * Returns an allocation to the free list and coalesces adjacent free blocks.
  */
 void kfree(void *ptr);
 

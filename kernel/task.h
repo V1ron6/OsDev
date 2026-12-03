@@ -156,6 +156,14 @@ bool task_current_has_access(uint32_t owner_uid, uint32_t owner_gid,
 task_t *task_create_from_elf(const char *name, void *image,
                              uint32_t image_size);
 
+/**
+ * Create a user ELF task and copy its arguments onto its user stack.
+ * At entry, EAX is argc and EBX points to the user-space argv vector.
+ */
+task_t *task_create_from_elf_with_args(const char *name, void *image,
+                                      uint32_t image_size, uint32_t argc,
+                                      const char *const argv[]);
+
 /** Find a task by process ID. */
 task_t *task_find(uint32_t pid);
 
