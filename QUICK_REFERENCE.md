@@ -14,7 +14,7 @@ make disasm           # Generate kernel disassembly (build/kernel.asm)
 ```bash
 make run              # Build and boot in QEMU (serial to stdio)
 make debug            # Boot in QEMU with GDB server (-s -S)
-make test-smoke       # Verify user ELF launch, exit, and kernel console return
+make test-smoke       # Verify spawn arguments, child wait/status, and console return
 
 # Custom QEMU
 qemu-system-i386 -cdrom output/bytebandit-vNNN.iso -serial stdio

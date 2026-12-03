@@ -1,5 +1,5 @@
-; Minimal ByteBandit ring-3 workload.
-; It exits through int 0x80 so the scheduler's syscall handoff is exercised.
+; ByteBandit ring-3 process API smoke workload.
+; The initial task spawns itself with one argument and waits for its child.
 
 bits 32
 
@@ -36,10 +36,71 @@ phdr:
     dd 0x1000
 
 code:
-    mov eax, 1
+    test eax, eax
+    jnz child_task
+
+    ; Spawn /bin/smoke with argv = {"child", NULL}.
+    sub esp, 8
+    mov dword [esp], child_argument
+    mov dword [esp + 4], 0
+    mov eax, 110
+    mov ebx, executable_path
+    mov ecx, esp
+    xor edx, edx
+    int 0x80
+    test eax, eax
+    jle failed
+
+    ; Wait for the child and verify its exit status.
+    mov esi, eax
+    sub esp, 4
+    mov eax, 111
+    mov ebx, esi
+    mov ecx, esp
+    xor edx, edx
+    int 0x80
+    test eax, eax
+    jnz failed
+    cmp dword [esp], 42
+    jne failed
     xor ebx, ebx
+    jmp exit_task
+
+child_task:
+    cmp eax, 1
+    jne failed
+    test ebx, ebx
+    jz failed
+    mov edx, [ebx]
+    test edx, edx
+    jz failed
+    cmp byte [edx], 'c'
+    jne failed
+    cmp byte [edx + 1], 'h'
+    jne failed
+    cmp byte [edx + 2], 'i'
+    jne failed
+    cmp byte [edx + 3], 'l'
+    jne failed
+    cmp byte [edx + 4], 'd'
+    jne failed
+    cmp byte [edx + 5], 0
+    jne failed
+    mov ebx, 42
+    jmp exit_task
+
+failed:
+    mov ebx, 1
+
+exit_task:
+    mov eax, 1
     int 0x80
     hlt
     jmp $
+
+executable_path:
+    db "/bin/smoke", 0
+child_argument:
+    db "child", 0
 
 file_end:

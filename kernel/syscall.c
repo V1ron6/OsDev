@@ -49,12 +49,18 @@ static bool syscall_user_buffer_valid(const void *buffer, uint32_t count) {
 
 static bool syscall_copy_user_string(const char *user_string, char *kernel_string,
                                      uint32_t capacity) {
-    if (!syscall_user_buffer_valid(user_string, capacity)) {
+    uint32_t address = (uint32_t)user_string;
+
+    if (user_string == NULL || kernel_string == NULL || capacity == 0) {
         return false;
     }
 
     for (uint32_t i = 0; i < capacity; i++) {
-        kernel_string[i] = user_string[i];
+        if (address > 0xFFFFFFFFu - i ||
+            !syscall_user_buffer_valid((const void *)(address + i), 1)) {
+            return false;
+        }
+        kernel_string[i] = ((const char *)address)[i];
         if (kernel_string[i] == '\0') {
             return true;
         }
@@ -65,18 +71,56 @@ static bool syscall_copy_user_string(const char *user_string, char *kernel_strin
 int32_t syscall_spawn(const char *user_path,
                       const char *const *user_argv) {
     char kernel_path[64];
+    char argument_storage[BB_SPAWN_MAX_ARGS][BB_SPAWN_ARG_MAX];
+    const char *kernel_argv[BB_SPAWN_MAX_ARGS];
     uint8_t *image;
     int32_t fd;
     int32_t amount;
+    int32_t result;
     uint32_t image_size = 0;
+    uint32_t argc = 0;
     task_t *parent = scheduler_current();
     task_t *child;
 
-    (void)user_argv;
     if (!syscall_copy_user_string(user_path, kernel_path,
                                   sizeof(kernel_path)) ||
         parent == NULL) {
         return BB_STATUS_INVALID;
+    }
+
+    if (user_argv != NULL) {
+        uint32_t vector_address = (uint32_t)user_argv;
+        bool terminated = false;
+
+        for (uint32_t i = 0; i <= BB_SPAWN_MAX_ARGS; i++) {
+            uint32_t offset = i * sizeof(uint32_t);
+            const char *user_argument;
+
+            if (vector_address > 0xFFFFFFFFu - offset ||
+                !syscall_user_buffer_valid(
+                    (const void *)(vector_address + offset),
+                    sizeof(user_argument))) {
+                return BB_STATUS_INVALID;
+            }
+            memcpy(&user_argument,
+                   (const void *)(vector_address + offset),
+                   sizeof(user_argument));
+            if (user_argument == NULL) {
+                terminated = true;
+                break;
+            }
+            if (argc == BB_SPAWN_MAX_ARGS ||
+                !syscall_copy_user_string(user_argument,
+                                          argument_storage[argc],
+                                          sizeof(argument_storage[argc]))) {
+                return BB_STATUS_INVALID;
+            }
+            kernel_argv[argc] = argument_storage[argc];
+            argc++;
+        }
+        if (!terminated) {
+            return BB_STATUS_INVALID;
+        }
     }
 
     fd = vfs_open(kernel_path, BB_O_RDONLY);
@@ -94,8 +138,8 @@ int32_t syscall_spawn(const char *user_path,
         amount = vfs_read(fd, image + image_size,
                           SYSCALL_EXEC_IMAGE_MAX - image_size);
         if (amount < 0) {
-            vfs_close(fd);
-            return amount;
+            result = amount;
+            goto fail_read;
         }
         if (amount == 0) {
             break;
@@ -105,10 +149,13 @@ int32_t syscall_spawn(const char *user_path,
     vfs_close(fd);
 
     if (image_size == SYSCALL_EXEC_IMAGE_MAX) {
+        kfree(image);
         return BB_STATUS_INVALID;
     }
 
-    child = task_create_from_elf(kernel_path, image, image_size);
+    child = task_create_from_elf_with_args(kernel_path, image, image_size,
+                                            argc, kernel_argv);
+    kfree(image);
     if (child == NULL) {
         return BB_STATUS_INVALID;
     }
@@ -120,7 +167,14 @@ int32_t syscall_spawn(const char *user_path,
         return BB_STATUS_NOMEM;
     }
 
+    serial_printf("[SYSCALL] spawn(%u) from task %u\n",
+                  child->pid, parent->pid);
     return (int32_t)child->pid;
+
+fail_read:
+    vfs_close(fd);
+    kfree(image);
+    return result;
 }
 
 int32_t syscall_wait(bb_handle_t process, int32_t *status) {
@@ -141,13 +195,16 @@ int32_t syscall_wait(bb_handle_t process, int32_t *status) {
         if (child->state == TASK_STATE_DYING) {
             exit_code = child->exit_code;
             memcpy(status, &exit_code, sizeof(exit_code));
+            serial_printf("[SYSCALL] wait(%u) -> %d\n", process, exit_code);
             task_reap(child);
             return BB_STATUS_OK;
         }
 
         scheduler_block(parent, "wait");
         while (child->state != TASK_STATE_DYING) {
+            enable_interrupts();
             halt();
+            disable_interrupts();
         }
     }
 }

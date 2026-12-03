@@ -31,8 +31,8 @@ host libc or a desktop operating system.
 | `bb_registry_query(path, buffer, length)` | Query a registry value | Value length or negative status |
 | `bb_registry_set(path, value)` | Set a registry value | `BB_STATUS_OK` or negative status |
 | `bb_list_files()` | List the current VFS entries | `BB_STATUS_OK` or negative status |
-| `bb_spawn(path, argv)` | Start a process | Returns the child PID as a handle |
-| `bb_wait(process, &status)` | Block and reap a child | Returns the child exit status |
+| `bb_spawn(path, argv)` | Start a process with arguments | Returns the child PID as a handle |
+| `bb_wait(process, &status)` | Block and reap a child | `BB_STATUS_OK`; writes child exit status |
 | `bb_exit(status)` | Terminate the process | Does not return |
 
 The first built-in file paths are `/etc/motd` and `/etc/system.conf`. Files can
@@ -42,6 +42,12 @@ reboot until a block device and persistent filesystem are available.
 Registry paths use a Windows-like hierarchy, for example
 `HKLM/System/Console`, while returning the same Linux-style negative status
 codes as the rest of the ABI.
+
+`bb_spawn` copies a NULL-terminated argument vector into the new process. The
+vector may contain at most `BB_SPAWN_MAX_ARGS` arguments, each no longer than
+`BB_SPAWN_ARG_MAX - 1` bytes. At the ELF entry point, `EAX` is `argc` and `EBX`
+points to the copied `argv` array, which ends with a null pointer. A null `argv`
+argument is equivalent to an empty vector.
 
 Use `BB_CONSOLE_FD` for normal output and `BB_ERROR_FD` for error output.
 Use `BB_STDIN_FD` for input. Reads are intentionally nonblocking so a CLI
@@ -77,8 +83,8 @@ provide their own startup entry point until the ByteBandit C runtime is added.
 exits through `int 0x80` for scheduler and syscall-path validation. Run
 `make smoke-image` to place it at `/bin/smoke` in a fresh ByteFS image, then
 boot with `output/bytebandit-smoke-data.img` and enter `exec /bin/smoke`.
-Run `make test-smoke` to automate the QEMU launch, exit, and console-resumption
-check.
+Run `make test-smoke` to automate a ring-3 parent/child spawn-and-wait cycle,
+argument validation, exit-status transfer, and console resumption.
 
 Version `0.3` adds Linux-style user identity tracking and VFS permission checks
 so user code can query runtime metadata and manage access on a Unix-like model

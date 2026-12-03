@@ -10,9 +10,14 @@
 #include "mm/pmm.h"
 #include "mm/paging.h"
 #include "mm/constants.h"
+#include "bb_api.h"
+#include "x86.h"
 #include "serial.h"
 #include "fs/elf.h"
 #include <string.h>
+
+#define TASK_USER_STACK_BOTTOM 0xBFFFE000u
+#define TASK_USER_STACK_TOP    0xC0000000u
 
 /* Global task counter for PID assignment */
 static uint32_t next_pid = 1;
@@ -211,12 +216,74 @@ task_t *task_find(uint32_t pid) {
     return NULL;
 }
 
-task_t *task_create_from_elf(const char *name, void *image,
-                             uint32_t image_size) {
+static bool task_copy_user_arguments(task_t *task, uint32_t argc,
+                                     const char *const argv[]) {
+    uint32_t argument_addresses[BB_SPAWN_MAX_ARGS];
+    uint32_t stack_pointer = TASK_USER_STACK_TOP;
+    uint32_t stack_size;
+    uint32_t saved_cr3;
+
+    if (task == NULL || argc > BB_SPAWN_MAX_ARGS ||
+        (argc != 0 && argv == NULL)) {
+        return false;
+    }
+
+    saved_cr3 = read_cr3();
+    paging_load_page_dir(task->page_dir);
+
+    for (uint32_t i = argc; i > 0; i--) {
+        uint32_t length = 0;
+        const char *argument = argv[i - 1];
+
+        if (argument == NULL) {
+            paging_load_page_dir(saved_cr3);
+            return false;
+        }
+        while (length < BB_SPAWN_ARG_MAX && argument[length] != '\0') {
+            length++;
+        }
+        if (length == BB_SPAWN_ARG_MAX ||
+            length + 1 > stack_pointer - TASK_USER_STACK_BOTTOM) {
+            paging_load_page_dir(saved_cr3);
+            return false;
+        }
+
+        stack_pointer -= length + 1;
+        memcpy((void *)stack_pointer, argument, length + 1);
+        argument_addresses[i - 1] = stack_pointer;
+    }
+
+    stack_pointer &= ~3u;
+    stack_size = (argc + 1) * sizeof(uint32_t);
+    if (stack_size > stack_pointer - TASK_USER_STACK_BOTTOM) {
+        paging_load_page_dir(saved_cr3);
+        return false;
+    }
+    stack_pointer -= stack_size;
+    for (uint32_t i = 0; i < argc; i++) {
+        memcpy((void *)(stack_pointer + i * sizeof(uint32_t)),
+               &argument_addresses[i], sizeof(uint32_t));
+    }
+    {
+        uint32_t terminator = 0;
+        memcpy((void *)(stack_pointer + argc * sizeof(uint32_t)),
+               &terminator, sizeof(terminator));
+    }
+
+    paging_load_page_dir(saved_cr3);
+    task->context.eax = argc;
+    task->context.ebx = stack_pointer;
+    return true;
+}
+
+task_t *task_create_from_elf_with_args(const char *name, void *image,
+                                       uint32_t image_size, uint32_t argc,
+                                       const char *const argv[]) {
     elf_header_t *header = (elf_header_t *)image;
     task_t *task;
 
-    if (image == NULL || image_size < sizeof(elf_header_t) ||
+    if (argc > BB_SPAWN_MAX_ARGS || (argc != 0 && argv == NULL) ||
+        image == NULL || image_size < sizeof(elf_header_t) ||
         !elf_validate_header(header)) {
         return NULL;
     }
@@ -231,9 +298,19 @@ task_t *task_create_from_elf(const char *name, void *image,
         return NULL;
     }
 
+    if (!task_copy_user_arguments(task, argc, argv)) {
+        task_destroy(task);
+        return NULL;
+    }
+
     task->context.eip = task->entry_point;
     task->context.cr3 = task->page_dir;
     return task;
+}
+
+task_t *task_create_from_elf(const char *name, void *image,
+                             uint32_t image_size) {
+    return task_create_from_elf_with_args(name, image, image_size, 0, NULL);
 }
 
 void task_destroy(task_t *task) {

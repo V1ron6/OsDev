@@ -105,6 +105,10 @@ def main():
             ):
                 required = (
                     "[CONSOLE] queued user task",
+                    "[SYSCALL] spawn(",
+                    "[SYSCALL] exit(42) - Process terminating",
+                    "[SYSCALL] wait(",
+                    " -> 42",
                     "[SYSCALL] exit(0) - Process terminating",
                 )
                 missing = [marker for marker in required if marker not in text]
