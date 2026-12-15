@@ -39,6 +39,20 @@ code:
     test eax, eax
     jnz child_task
 
+    ; Open and close a VFS descriptor through the process-owned fd table.
+    mov eax, 5
+    mov ebx, motd_path
+    xor ecx, ecx
+    xor edx, edx
+    int 0x80
+    cmp eax, 3
+    jne failed
+    mov ebx, eax
+    mov eax, 6
+    int 0x80
+    test eax, eax
+    jne failed
+
     ; Spawn /bin/smoke with argv = {"child", NULL}.
     sub esp, 8
     mov dword [esp], child_argument
@@ -107,6 +121,18 @@ child_task:
     jne failed
     cmp byte [edx + 5], 0
     jne failed
+    mov eax, 5
+    mov ebx, motd_path
+    xor ecx, ecx
+    xor edx, edx
+    int 0x80
+    cmp eax, 3
+    jne failed
+    mov ebx, eax
+    mov eax, 6
+    int 0x80
+    test eax, eax
+    jne failed
     mov ebx, 42
     jmp exit_task
 
@@ -121,6 +147,8 @@ exit_task:
 
 executable_path:
     db "/bin/smoke", 0
+motd_path:
+    db "/etc/motd", 0
 child_argument:
     db "child", 0
 

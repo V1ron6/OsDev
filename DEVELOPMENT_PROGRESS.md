@@ -83,6 +83,8 @@ parameters, signedness checks, and the missing GNU-stack assembler note.
 - The smoke harness now checks two spawned children, copied arguments, child
   exit-status collection, and parent resumption; this expanded run passes,
   while broader multiprocess preemption/stress validation remains incomplete.
+- Descriptor slots are now owned by each task and released when the task is
+  destroyed.
 - Address-space, page-table, and task-metadata reclamation need broader
   validation.
 - Signals are only partially represented; full signal delivery is not implemented.
@@ -91,6 +93,15 @@ parameters, signedness checks, and the missing GNU-stack assembler note.
 - No GUI or graphics subsystem exists yet.
 
 ## Latest Development Changes
+
+The process runtime now separates user descriptor state:
+
+- Each task owns a 16-entry descriptor slot table.
+- `open`, `read`, `write`, and `close` syscalls resolve descriptors through
+  the current task instead of a process-shared table.
+- Task destruction releases descriptors that remain open when a process exits.
+- The ring-3 smoke workload verifies `open(3)` and `close()` in both the
+  parent and each child process.
 
 The timer context-switch path now preserves privilege-transition state:
 
@@ -166,8 +177,9 @@ multi-task preemption and reclamation stress cases remain unverified.
 
 2. **Complete user process APIs**
    - Stress `spawn`, `wait`, and `exit` across multiple concurrent children.
-   - Add per-process descriptor tables instead of the current global descriptor table.
-   - Finish ring-3 `IRET` entry and return paths.
+   - Validate descriptor isolation and automatic release across repeated
+     parent/child cycles.
+   - Add descriptor inheritance and rights for future `fork` and IPC support.
    - Add controlled page-fault and general-protection-fault handling.
 
 3. **Strengthen filesystem behavior**

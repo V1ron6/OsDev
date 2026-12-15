@@ -19,6 +19,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "mm/paging.h"
+#include "bb_api.h"
 
 /* =========================================================================
  * TASK STATE ENUMERATION
@@ -109,6 +110,7 @@ typedef struct {
     uint32_t created_time;     /* Creation time (ticks) */
     int32_t exit_code;         /* Exit status retained until the task is reaped */
     bool queued;               /* True while present in the scheduler ready queue */
+    int32_t fd_table[BB_FD_TABLE_SIZE]; /* Per-process VFS descriptor slots */
     char name[32];             /* Task name for debugging */
     struct task *next;         /* Next task in the registry */
 } task_t;

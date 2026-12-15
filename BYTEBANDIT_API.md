@@ -33,6 +33,10 @@ contracts stable.
 
 ByteBandit uses Linux-style integer file descriptors for streams and files.
 `0`, `1`, and `2` are standard input, console output, and error output.
+File descriptors at `3` and above are owned by the current task. Open, read,
+write, and close operations resolve those slots through the task that issued
+the syscall, and task destruction releases every descriptor still owned by that
+task.
 Windows-style kernel objects use opaque `bb_handle_t` values with an explicit
 `bb_object_type_t` and rights mask. Handles are reserved for processes,
 threads, events, files, buffers, and future windows; applications must not

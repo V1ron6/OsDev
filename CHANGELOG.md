@@ -7,6 +7,9 @@ based on the repository history and the project progress reports.
 
 ### Added
 
+- Added per-process VFS descriptor tables for syscall open/read/write/close
+  handling and automatic descriptor release during task destruction.
+
 - Added PMM-backed process page-directory and private page-table allocation.
 - Added address-space teardown for user ELF mappings, private page tables,
   process directories, and task stack frames.

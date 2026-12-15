@@ -14,6 +14,7 @@
 #include "x86.h"
 #include "serial.h"
 #include "fs/elf.h"
+#include "fs/vfs.h"
 #include <string.h>
 
 #define TASK_USER_STACK_BOTTOM 0xBFFFE000u
@@ -73,6 +74,9 @@ task_t *task_create(const char *name, uint32_t entry_point, uint32_t flags) {
     task->created_time = 0;  /* TODO: get current tick */
     task->exit_code = 0;
     task->queued = false;
+    for (uint32_t i = 0; i < BB_FD_TABLE_SIZE; i++) {
+        task->fd_table[i] = -1;
+    }
     task->next = NULL;
 
     if (!task_registry_add(task)) {
@@ -347,6 +351,7 @@ void task_destroy(task_t *task) {
     serial_printf("[TASK] Destroying task %u: '%s'\n", task->pid, task->name);
     scheduler_remove(task);
     task_registry_remove(task);
+    vfs_release_descriptors(task->fd_table);
 
     stack_base = task->kernel_stack - (2 * PAGE_SIZE);
     frame1 = paging_get_mapping(stack_base);

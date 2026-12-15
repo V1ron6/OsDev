@@ -18,6 +18,7 @@
 #define BB_STDIN_FD   0
 #define BB_CONSOLE_FD 1
 #define BB_ERROR_FD   2
+#define BB_FD_TABLE_SIZE 16
 
 #define BB_O_RDONLY 0x0000
 #define BB_O_WRONLY 0x0001

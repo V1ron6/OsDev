@@ -5,8 +5,6 @@
 #include "ata.h"
 #include <string.h>
 
-#define VFS_FIRST_FD 3
-#define VFS_MAX_FD 16
 #define VFS_MAX_NODES 64
 #define VFS_PATH_LENGTH 96
 #define VFS_DIR_NAME_LENGTH 32
@@ -470,6 +468,76 @@ int32_t vfs_close(int32_t fd) {
     descriptors[fd].offset = 0;
     descriptors[fd].flags = 0;
     return BB_STATUS_OK;
+}
+
+static int32_t vfs_descriptor_from_table(int32_t fd, int32_t *fd_table) {
+    if (fd_table == NULL || fd < VFS_FIRST_FD || fd >= VFS_MAX_FD ||
+        fd_table[fd] < VFS_FIRST_FD || fd_table[fd] >= VFS_MAX_FD) {
+        return -1;
+    }
+    return fd_table[fd];
+}
+
+int32_t vfs_open_for_descriptors(const char *path, uint32_t flags,
+                                 int32_t *fd_table) {
+    int32_t descriptor;
+    int32_t process_fd;
+
+    if (fd_table == NULL) {
+        return BB_STATUS_INVALID;
+    }
+
+    descriptor = vfs_open(path, flags);
+    if (descriptor < VFS_FIRST_FD) {
+        return descriptor;
+    }
+    for (process_fd = VFS_FIRST_FD; process_fd < VFS_MAX_FD; process_fd++) {
+        if (fd_table[process_fd] < 0) {
+            fd_table[process_fd] = descriptor;
+            return process_fd;
+        }
+    }
+    vfs_close(descriptor);
+    return BB_STATUS_AGAIN;
+}
+
+int32_t vfs_read_from_descriptors(int32_t fd, void *buffer, uint32_t length,
+                                  int32_t *fd_table) {
+    int32_t descriptor = vfs_descriptor_from_table(fd, fd_table);
+    if (descriptor < 0) {
+        return BB_STATUS_INVALID;
+    }
+    return vfs_read(descriptor, buffer, length);
+}
+
+int32_t vfs_write_to_descriptors(int32_t fd, const void *buffer,
+                                 uint32_t length, int32_t *fd_table) {
+    int32_t descriptor = vfs_descriptor_from_table(fd, fd_table);
+    if (descriptor < 0) {
+        return BB_STATUS_INVALID;
+    }
+    return vfs_write(descriptor, buffer, length);
+}
+
+int32_t vfs_close_from_descriptors(int32_t fd, int32_t *fd_table) {
+    int32_t descriptor = vfs_descriptor_from_table(fd, fd_table);
+    if (descriptor < 0) {
+        return BB_STATUS_INVALID;
+    }
+    fd_table[fd] = -1;
+    return vfs_close(descriptor);
+}
+
+void vfs_release_descriptors(int32_t *fd_table) {
+    if (fd_table == NULL) {
+        return;
+    }
+    for (int32_t fd = VFS_FIRST_FD; fd < VFS_MAX_FD; fd++) {
+        if (fd_table[fd] >= VFS_FIRST_FD) {
+            vfs_close(fd_table[fd]);
+            fd_table[fd] = -1;
+        }
+    }
 }
 
 int32_t vfs_mkdir(const char *path) {
