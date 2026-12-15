@@ -437,9 +437,7 @@ uint32_t paging_create_user_directory(page_directory_t **directory) {
     return physical;
 }
 
-void paging_release_user_directory(page_directory_t *directory,
-                                   uint32_t shared_frame1,
-                                   uint32_t shared_frame2) {
+void paging_release_user_directory(page_directory_t *directory) {
     uint32_t directory_frame;
 
     if (directory == NULL || directory == &kernel_page_dir) {
@@ -470,8 +468,7 @@ void paging_release_user_directory(page_directory_t *directory,
             frame = PTE_GET_FRAME(*pte);
             is_user = (pte->value & PAGE_USER) != 0;
             pte->value = 0;
-            if (is_user &&
-                frame != shared_frame1 && frame != shared_frame2) {
+            if (is_user) {
                 pmm_free_frame(frame);
             }
         }

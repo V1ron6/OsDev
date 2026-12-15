@@ -2,12 +2,12 @@
 
 **Updated**: 2026-12-03
 **Status**: Spawn argument delivery, blocking wait/reap, and heap reclamation
-are implemented; the expanded QEMU smoke test is pending execution in an
-environment with the documented toolchain and emulator
+are implemented; the expanded two-child QEMU smoke test passes, while
+broader runtime stress testing remains pending
 
 ## Scope
 
-Phase 4 moves the OS from a kernel-only execution model toward a multi-process runtime. The implementation is aligned with the public contract described in [BYTEBANDIT_API.md](BYTEBANDIT_API.md) and [CLI_APP_DEVELOPMENT.md](CLI_APP_DEVELOPMENT.md): version `0.1` system info, `int 0x80` syscall dispatch, RAM-backed filesystem access, and kernel-managed task metadata.
+Phase 4 moves the OS from a kernel-only execution model toward a multi-process runtime. The implementation is aligned with the public contract described in [BYTEBANDIT_API.md](BYTEBANDIT_API.md) and [CLI_APP_DEVELOPMENT.md](CLI_APP_DEVELOPMENT.md): version `0.3` system info, `int 0x80` syscall dispatch, ByteFS access, and kernel-managed task metadata.
 
 ## Current API / ABI Coverage
 
@@ -18,7 +18,7 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
 | Syscall ABI | Implemented | `kernel/syscall.c` installs the `0x80` handler and dispatches the system calls |
 | User wrappers | Implemented | `include/bb_syscall.h` exposes `bb_read`, `bb_write`, `bb_getpid`, `bb_sleep_ms`, `bb_get_system_info`, and registry calls |
 | Console shell | Implemented | `kernel/console.c` handles `help`, `version`, `info`, `ps`, `free`, `mount`, `echo`, and related commands |
-| VFS and registry | Implemented | `fs/vfs.c` and `fs/registry.c` provide RAM-backed file and registry operations with inode metadata and ownership checks |
+| VFS and registry | Implemented | `fs/vfs.c` and `fs/registry.c` provide ByteFS file and registry operations with inode metadata and ownership checks |
 | Task registry and lifecycle | Implemented | `kernel/task.c` tracks task objects, PIDs, states, and ELF-backed task creation |
 | Scheduler loop | Implemented | `kernel/scheduler.c` contains the ready queue and round-robin selection logic |
 
@@ -55,6 +55,8 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
   mappings.
 - Task creation now rolls back individually allocated stack frames when a
   stack or user address-space allocation fails.
+- User and kernel stacks use separate physical frames so syscall entry cannot
+  overwrite user arguments; teardown releases each stack through its owner.
 - Address-space reclamation now unmaps private page-table and directory identity
   mappings before freeing their PMM frames.
 - The operator console can now load and queue a ByteFS ELF image with
@@ -77,18 +79,14 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
 - Operator utilities for stat, sync, sleep, and permission-aware kill
 - `bb_api_get_info()` and `bb_system_info_t` reporting for kernel stats
 
-## Previously Verified Build Baseline
-
-The earlier single-task smoke test passed before the spawn-argument and heap
-changes in this update. The expanded test below has not yet been executed.
-
 ## Expanded Smoke Coverage
 
 `make test-smoke` is configured to build a seeded image, boot it, issue
 `exec /bin/smoke` at the serial console, and check for a ring-3 parent/child
-spawn-and-wait cycle, argument delivery, child exit status 42, and
-kernel-console resumption. The expanded test remains pending execution in this
-environment.
+spawn-and-wait cycle with two concurrently queued children, argument delivery,
+exit status 42 for both children, and kernel-console resumption. This test
+passed on 2026-12-03 after fixing shared user/kernel stack frames and syscall
+return-stack imbalance.
 
 ```bash
 make clean && make test-smoke
@@ -123,22 +121,19 @@ The first end-to-end run exposed that IRQ context switching wrote temporary
 restore values above the saved interrupt frame, overwriting the suspended
 kernel stack. The IRQ, syscall, and exception switch paths now keep these
 values in saved-register slots that are discarded during the switch.
-The expanded smoke harness covers spawn argument copying, blocking wait with
-timer interrupts re-enabled, child exit-status collection, deferred cleanup,
-and the kernel-to-user-to-kernel return path; it fails on CPU exceptions or a
-panic when run.
+The passing expanded smoke harness covers spawn argument copying, blocking
+wait with timer interrupts re-enabled, concurrent children, exit-status
+collection, deferred cleanup, and the kernel-to-user-to-kernel return path; it
+fails on CPU exceptions or a panic when run.
 The kernel heap now reuses and coalesces freed blocks, and its managed range is
 limited to the 1 MiB actually mapped during initialization.
 
-The current environment lacks the `i686-elf-*` wrappers, 32-bit host headers,
-NASM, and QEMU, so `make test-smoke` could not run. Install the documented
-prerequisites with `./setup.sh`, then rerun the smoke target.
-
 ## Risk Areas
 
-The new spawn/wait and heap changes still need an end-to-end run. Beyond that,
-the principal risks are multi-task preemption, page-directory restoration,
-resource reclamation under stress, and controlled exception recovery.
+The spawn/wait and heap changes now pass the end-to-end smoke scenario. The
+principal remaining risks are multi-task preemption, page-directory
+restoration, resource reclamation under stress, and controlled exception
+recovery.
 
 ## Build Validation
 

@@ -47,6 +47,9 @@ static void task_registry_remove(task_t *task) {
  * ========================================================================= */
 
 task_t *task_create(const char *name, uint32_t entry_point, uint32_t flags) {
+    uint32_t user_stack_frame1 = 0;
+    uint32_t user_stack_frame2 = 0;
+
     /* Allocate task structure from kernel heap */
     task_t *task = (task_t *)kcalloc(sizeof(task_t));
     if (task == NULL) {
@@ -118,22 +121,41 @@ task_t *task_create(const char *name, uint32_t entry_point, uint32_t flags) {
     task->context.esp = task->kernel_stack;
     task->context.ebp = task->kernel_stack;
     
-    /* For kernel tasks, use kernel page directory (identity mapping)
-     * For user tasks, create separate page directory (not yet implemented)
-     */
+    /* Kernel stacks stay supervisor-only; user stacks get separate frames. */
     if (flags & TASK_FLAG_USER_MODE) {
         task->page_dir = paging_create_user_directory(&task->page_dir_virtual);
-        if (task->page_dir == 0 ||
-            !paging_map_page_in_directory(task->page_dir_virtual,
-                                           0xBFFFE000, stack_frame1,
-                                           PAGE_USER_RW) ||
-            !paging_map_page_in_directory(task->page_dir_virtual,
-                                           0xBFFFF000, stack_frame2,
-                                           PAGE_USER_RW)) {
+        if (task->page_dir == 0) {
             serial_puts("[ERROR] task_create: user address space failed\n");
             task_destroy(task);
             return NULL;
         }
+
+        user_stack_frame1 = pmm_alloc_frame();
+        if (user_stack_frame1 == 0 ||
+            !paging_map_page_in_directory(task->page_dir_virtual,
+                                           0xBFFFE000, user_stack_frame1,
+                                           PAGE_USER_RW)) {
+            if (user_stack_frame1 != 0) {
+                pmm_free_frame(user_stack_frame1);
+            }
+            serial_puts("[ERROR] task_create: user stack allocation failed\n");
+            task_destroy(task);
+            return NULL;
+        }
+
+        user_stack_frame2 = pmm_alloc_frame();
+        if (user_stack_frame2 == 0 ||
+            !paging_map_page_in_directory(task->page_dir_virtual,
+                                           0xBFFFF000, user_stack_frame2,
+                                           PAGE_USER_RW)) {
+            if (user_stack_frame2 != 0) {
+                pmm_free_frame(user_stack_frame2);
+            }
+            serial_puts("[ERROR] task_create: user stack allocation failed\n");
+            task_destroy(task);
+            return NULL;
+        }
+
         task->kernel_stack = stack_virt + (2 * PAGE_SIZE);
         task->context.useresp = 0xC0000000;
         task->context.userss = 0x23;
@@ -330,7 +352,7 @@ void task_destroy(task_t *task) {
     frame1 = paging_get_mapping(stack_base);
     frame2 = paging_get_mapping(stack_base + PAGE_SIZE);
     if (task->flags & TASK_FLAG_USER_MODE) {
-        paging_release_user_directory(task->page_dir_virtual, frame1, frame2);
+        paging_release_user_directory(task->page_dir_virtual);
     }
     paging_unmap_page(stack_base);
     paging_unmap_page(stack_base + PAGE_SIZE);
