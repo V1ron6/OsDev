@@ -396,6 +396,10 @@ int32_t syscall_write(int32_t fd, const void *buf, uint32_t count) {
     }
 
     if (fd >= 3) {
+        task_t *current = scheduler_current();
+        if (current == NULL) {
+            return BB_STATUS_INVALID;
+        }
         const char *data = (const char *)buf;
         char kernel_buffer[128];
         uint32_t offset = 0;
@@ -405,7 +409,8 @@ int32_t syscall_write(int32_t fd, const void *buf, uint32_t count) {
                 chunk = sizeof(kernel_buffer);
             }
             memcpy(kernel_buffer, data + offset, chunk);
-            int32_t written = vfs_write(fd, kernel_buffer, chunk);
+            int32_t written = vfs_write_to_descriptors(
+                fd, kernel_buffer, chunk, current->fd_table);
             if (written < 0) {
                 return written;
             }
@@ -450,10 +455,14 @@ int32_t syscall_read(int32_t fd, void *buf, uint32_t count) {
     uint32_t read_count = 0;
 
     if (fd >= 3) {
+        task_t *current = scheduler_current();
+        if (current == NULL) {
+            return BB_STATUS_INVALID;
+        }
         if (!syscall_user_buffer_valid(buf, count)) {
             return BB_STATUS_INVALID;
         }
-        return vfs_read(fd, buf, count);
+        return vfs_read_from_descriptors(fd, buf, count, current->fd_table);
     }
     if (fd != BB_STDIN_FD || !syscall_user_buffer_valid(buf, count)) {
         return BB_STATUS_INVALID;
@@ -468,14 +477,22 @@ int32_t syscall_read(int32_t fd, void *buf, uint32_t count) {
 
 int32_t syscall_open(const char *path, uint32_t flags) {
     char kernel_path[64];
+    task_t *current = scheduler_current();
     if (!syscall_copy_user_string(path, kernel_path, sizeof(kernel_path))) {
         return BB_STATUS_INVALID;
     }
-    return vfs_open(kernel_path, flags);
+    if (current == NULL) {
+        return BB_STATUS_INVALID;
+    }
+    return vfs_open_for_descriptors(kernel_path, flags, current->fd_table);
 }
 
 int32_t syscall_close(int32_t fd) {
-    return vfs_close(fd);
+    task_t *current = scheduler_current();
+    if (current == NULL) {
+        return BB_STATUS_INVALID;
+    }
+    return vfs_close_from_descriptors(fd, current->fd_table);
 }
 
 int32_t syscall_mkdir(const char *path) {

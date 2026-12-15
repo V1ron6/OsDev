@@ -66,6 +66,8 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
 - ELF entry receives `argc` in EAX and a user-space `argv` pointer in EBX
 - `bb_wait(process, status)` sleeps with timer interrupts enabled, wakes on
   child exit, returns its exit status, and reaps the completed child
+- User processes now own descriptor slots for VFS open/read/write/close calls;
+  task teardown releases every descriptor owned by that process
 - Task exit records the exit code through the common task lifecycle path and exposes a guarded reap entry point for post-switch cleanup
 - PIT tick/time accounting and sleep support through the API layer
 - RAM-backed VFS and registry support for console and file metadata workflows
@@ -88,6 +90,13 @@ exit status 42 for both children, and kernel-console resumption. This test
 passed on 2026-12-03 after fixing shared user/kernel stack frames and syscall
 return-stack imbalance.
 
+The smoke workload now also opens and closes `/etc/motd` as descriptor `3`
+in the parent and in each child. A descriptor-table or teardown failure in
+that path changes the expected child exit status and is detected by the
+existing wait/status assertions. This source-level coverage has not been
+live-run in the current session because the NASM and i686 cross-toolchain
+prerequisites were unavailable.
+
 ```bash
 make clean && make test-smoke
 ```
@@ -96,8 +105,8 @@ make clean && make test-smoke
 
 Remaining process-runtime work includes stress testing preemption across
 multiple user tasks, broader address-space and page-table reclamation
-validation, implementing controlled user page-fault recovery, and replacing
-global file descriptors with per-process tables.
+validation, implementing controlled user page-fault recovery, and completing
+descriptor inheritance/rights for future fork and IPC support.
 
 ## Latest Development Changes
 
@@ -152,3 +161,7 @@ make clean && make
 ```
 
 The command completed successfully with non-fatal compiler and linker warnings.
+
+Descriptor-table validation was added after that run. The current session
+could not run `make test-smoke` because `nasm` and `i686-elf-gcc` were not
+available and system package installation was not authorized.

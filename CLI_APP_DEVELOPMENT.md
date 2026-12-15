@@ -52,6 +52,9 @@ argument is equivalent to an empty vector.
 Use `BB_CONSOLE_FD` for normal output and `BB_ERROR_FD` for error output.
 Use `BB_STDIN_FD` for input. Reads are intentionally nonblocking so a CLI
 event loop can do work while waiting for input.
+Descriptors returned by `bb_open` belong to the calling process. Descriptor
+numbers are independent between tasks, and closing or exiting a process
+releases its open descriptors.
 
 ## Example CLI Application
 
