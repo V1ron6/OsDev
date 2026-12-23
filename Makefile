@@ -60,6 +60,7 @@ KERNEL_C_SOURCES = \
     $(DRIVERS)/serial.c \
     $(DRIVERS)/keyboard.c \
     $(DRIVERS)/mouse.c \
+    $(DRIVERS)/framebuffer.c \
 	$(DRIVERS)/ata.c \
     $(ARCH)/idt.c \
     $(ARCH)/isr.c \
