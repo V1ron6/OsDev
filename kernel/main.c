@@ -52,6 +52,9 @@ void kernel_main(void) {
     framebuffer_init();
     framebuffer_fill_rect(20, 20, 280, 160, 1);
     framebuffer_fill_rect(30, 30, 260, 140, 2);
+    framebuffer_draw_string(48, 84, "BYTEBANDIT", 3, 2);
+    framebuffer_draw_string(72, 96, "OS 0.3", 3, 2);
+    framebuffer_flip();
     
     /* Stage 3: Initialize GDT (Global Descriptor Table)
      *

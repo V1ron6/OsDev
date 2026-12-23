@@ -13,6 +13,8 @@ based on the repository history and the project progress reports.
   packet parsing for relative movement and button state.
 - Added VGA mode 13h boot selection and a 320x200x8 software framebuffer API
   for palette setup, pixel drawing, and rectangle fills.
+- Added a bounded 5x7 framebuffer text renderer for uppercase letters,
+  digits, strings, and newline placement.
 - Added `make test-keyboard` QEMU coverage for sending PS/2 keys and executing
   `help` through the operator console.
 
