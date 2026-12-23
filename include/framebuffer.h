@@ -15,5 +15,12 @@ void framebuffer_fill_rect(uint32_t x, uint32_t y,
                            uint8_t color);
 uint32_t framebuffer_width(void);
 uint32_t framebuffer_height(void);
+void framebuffer_flip(void);
+void framebuffer_draw_char(uint32_t x, uint32_t y,
+                           char character, uint8_t foreground,
+                           uint8_t background);
+void framebuffer_draw_string(uint32_t x, uint32_t y,
+                             const char *text, uint8_t foreground,
+                             uint8_t background);
 
 #endif

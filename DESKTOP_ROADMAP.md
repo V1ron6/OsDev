@@ -62,6 +62,7 @@ ownership remain available for the graphics/window stages.
 **Status: Started.** The bootloader now enters VGA mode 13h and the kernel
 provides a 320x200x8 software framebuffer with palette setup, pixel drawing,
 rectangle fills, and a serial-diagnosable initialization state.
+The next renderer layer adds a 5x7 text font and direct-present text drawing.
 
 Start with the simplest reliable display path:
 
