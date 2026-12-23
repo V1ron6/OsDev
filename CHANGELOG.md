@@ -11,6 +11,8 @@ based on the repository history and the project progress reports.
   tracking, an event ring buffer, and console input integration.
 - Added PS/2 mouse IRQ12 support with controller initialization and 3-byte
   packet parsing for relative movement and button state.
+- Added VGA mode 13h boot selection and a 320x200x8 software framebuffer API
+  for palette setup, pixel drawing, and rectangle fills.
 - Added `make test-keyboard` QEMU coverage for sending PS/2 keys and executing
   `help` through the operator console.
 

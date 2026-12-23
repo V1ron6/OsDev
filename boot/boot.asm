@@ -26,6 +26,11 @@
 boot_start:
     ; Disable interrupts immediately - we manage CPU state now
     cli
+
+    ; Enter VGA mode 13h (320x200, 256 indexed colors) for the first
+    ; software framebuffer stage.
+    mov ax, 0x0013
+    int 0x10
     
     ; Set up stack: grows downward from 0x7C00
     ; We use space before bootloader

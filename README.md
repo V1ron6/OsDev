@@ -364,7 +364,7 @@ Check [LICENSE](LICENSE) file for project licensing.
 
 ---
 
-**Status**: Phase 4 process stability complete | Stage 2 PS/2 input in progress
+**Status**: Phase 4 process stability complete | Stage 3 VGA framebuffer in progress
 
 **Last Updated**: December 23, 2026
 

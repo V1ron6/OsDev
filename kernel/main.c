@@ -15,6 +15,7 @@
 #include "serial.h"
 #include "keyboard.h"
 #include "mouse.h"
+#include "framebuffer.h"
 #include "idt.h"
 #include "pic.h"
 #include "irq.h"
@@ -47,6 +48,10 @@ void kernel_main(void) {
     serial_init();
     serial_puts("[SERIAL] COM1 initialized at 115200 baud\n");
     vga_puts("        [OK] Serial port ready\n\n");
+
+    framebuffer_init();
+    framebuffer_fill_rect(20, 20, 280, 160, 1);
+    framebuffer_fill_rect(30, 30, 260, 140, 2);
     
     /* Stage 3: Initialize GDT (Global Descriptor Table)
      *

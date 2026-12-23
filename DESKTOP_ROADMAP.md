@@ -59,6 +59,10 @@ ownership remain available for the graphics/window stages.
 
 ## Stage 3: Graphics and Display
 
+**Status: Started.** The bootloader now enters VGA mode 13h and the kernel
+provides a 320x200x8 software framebuffer with palette setup, pixel drawing,
+rectangle fills, and a serial-diagnosable initialization state.
+
 Start with the simplest reliable display path:
 
 - Add a framebuffer or VBE boot mode.
