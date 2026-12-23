@@ -574,7 +574,16 @@ uint32_t syscall_uptime(void) {
 }
 
 int32_t syscall_sleep(uint32_t milliseconds) {
-    pit_sleep_ms(milliseconds);
+    task_t *current = scheduler_current();
+    if (current == NULL) {
+        return BB_STATUS_INVALID;
+    }
+    task_sleep(current, milliseconds);
+    while (current->sleeping) {
+        enable_interrupts();
+        halt();
+        disable_interrupts();
+    }
     return BB_STATUS_OK;
 }
 

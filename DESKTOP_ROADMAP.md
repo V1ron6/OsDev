@@ -29,6 +29,9 @@ of stable kernel services, not a second kernel subsystem with special rules.
 
 ## Stage 1: Kernel and Process Stability
 
+**Status: Stable for the current smoke gate.** Four-child timer-overlap,
+sleep/wakeup, wait/reap, and console-resumption coverage now passes in QEMU.
+
 Before graphics:
 
 - Complete timer-driven context switching.

@@ -110,6 +110,8 @@ typedef struct {
     uint32_t created_time;     /* Creation time (ticks) */
     int32_t exit_code;         /* Exit status retained until the task is reaped */
     bool queued;               /* True while present in the scheduler ready queue */
+    bool sleeping;             /* True while blocked for a timed sleep */
+    uint32_t wake_tick;        /* PIT tick at which this task becomes runnable */
     int32_t fd_table[BB_FD_TABLE_SIZE]; /* Per-process VFS descriptor slots */
     char name[32];             /* Task name for debugging */
     struct task *next;         /* Next task in the registry */
@@ -189,6 +191,8 @@ void task_destroy(task_t *task);
  * Initiates cleanup (but doesn't free yet).
  */
 void task_exit(task_t *task, int exit_code);
+void task_sleep(task_t *task, uint32_t milliseconds);
+void task_wake_sleeping(uint32_t current_tick);
 
 /** Reclaim a task that has already been switched away from. */
 void task_reap(task_t *task);

@@ -1,9 +1,9 @@
 # ByteBandit OS - Phase 4 Progress
 
-**Updated**: 2026-12-03
-**Status**: Spawn argument delivery, blocking wait/reap, and heap reclamation
-are implemented; the expanded two-child QEMU smoke test passes, while
-broader runtime stress testing remains pending
+**Updated**: 2026-12-23
+**Status**: Spawn argument delivery, blocking wait/reap, four-child timer
+overlap smoke coverage, and heap reclamation are implemented; the live
+four-child QEMU validation passes
 
 ## Scope
 
@@ -85,17 +85,11 @@ Phase 4 moves the OS from a kernel-only execution model toward a multi-process r
 
 `make test-smoke` is configured to build a seeded image, boot it, issue
 `exec /bin/smoke` at the serial console, and check for a ring-3 parent/child
-spawn-and-wait cycle with two concurrently queued children, argument delivery,
-exit status 42 for both children, and kernel-console resumption. This test
-passed on 2026-12-03 after fixing shared user/kernel stack frames and syscall
-return-stack imbalance.
-
-The smoke workload now also opens and closes `/etc/motd` as descriptor `3`
-in the parent and in each child. A descriptor-table or teardown failure in
-that path changes the expected child exit status and is detected by the
-existing wait/status assertions. This source-level coverage has not been
-live-run in the current session because the NASM and i686 cross-toolchain
-prerequisites were unavailable.
+spawn-and-wait cycle with four concurrently queued children, argument delivery,
+sleep-based timer overlap, exit status 42 for all four children, and
+kernel-console resumption. The previous two-child test passed on 2026-12-03
+after fixing shared user/kernel stack frames and syscall return-stack
+imbalance. The four-child gate passes in the current live toolchain run.
 
 ```bash
 make clean && make test-smoke

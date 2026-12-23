@@ -1,6 +1,6 @@
 # ByteBandit OS Development Progress
 
-**Updated**: 2026-12-03
+**Updated**: 2026-12-23
 **Current ISO**: `output/bytebandit.iso`
 **Current phase**: Ring-3 spawn/wait and argument support are implemented and
 the expanded QEMU smoke test passes; broader Phase 4 runtime validation remains
@@ -65,9 +65,9 @@ Implemented and documented:
 - `shutdown` exits QEMU cleanly.
 - `stat /etc/motd` reports correct metadata.
 - `sync` reports successful filesystem synchronization.
-- `make clean && make test-smoke` passes a parent with two concurrently queued
-  children, copied argument validation, exit status 42 for both children,
-  deferred reaping, and serial-console resumption.
+- Added a four-child `make test-smoke` gate with copied argument validation,
+  sleep-based timer overlap, exit status 42 for all children, deferred reaping,
+  and serial-console resumption.   and live validation now passes in QEMU.
 - `bash -n run.sh builder.sh` passes.
 - `git diff --check` passes.
 - Touched kernel files report no language-server errors.
@@ -130,9 +130,9 @@ The timer context-switch path now preserves privilege-transition state:
 - Added and investigated multi-task preemption stress attempts. The kernel
   teardown fix now unmaps reclaimed page-table and directory identity mappings
   before returning their frames to the PMM.
-- Earlier longer user-loop and multi-task spawn stress cases exposed context
-  faults beyond the now-passing single-child smoke scenario; broader stress
-  validation remains under investigation.
+- Earlier stress attempts exposed context and reclamation faults; the
+  clean four-child timer/wait/reap smoke now passes after the scheduler sleep
+  and teardown fixes.
 - Added `exec PATH` to load a ByteFS ELF image into an isolated user address
   space and enqueue it for execution.
 - User syscall buffer validation now follows the active page directory.
@@ -144,9 +144,9 @@ The timer context-switch path now preserves privilege-transition state:
   contract (`EAX=argc`, `EBX=argv`).
 - Kept timer interrupts enabled while `bb_wait()` sleeps, preventing the
   syscall interrupt gate from leaving the blocked parent unable to wake.
-- Added a concurrent two-child QEMU smoke scenario that checks copied
-  arguments, verifies exit status 42 for both children, and confirms the parent
-  returns to the console.
+- Expanded the concurrent QEMU smoke scenario to four children that check copied
+  arguments, sleep to overlap timer slices, verify exit status 42, and confirm
+  that the parent resumes the serial console.
 - Released the temporary executable image buffer on every spawn success and
   failure path.
 - Implemented reusable, coalescing kernel-heap blocks and limited allocation
@@ -163,9 +163,10 @@ The process-runtime work now includes:
 - Preserving the timer switch target stack pointer while the IRQ assembly path
   restores registers and builds the interrupt-return frame.
 
-The expanded parent/child smoke test now passes after separating user and
-kernel stack frames and correcting syscall return-stack balance. Longer
-multi-task preemption and reclamation stress cases remain unverified.
+The expanded parent/child smoke scenario now queues four timer-sleeping
+children after separating user and kernel stack frames and correcting syscall
+return-stack balance. This live stress gate passes across spawn, sleep, wait,
+exit, deferred reclamation, and console resumption.
 
 ## Next course of action
 

@@ -113,10 +113,10 @@ def main():
                 )
                 missing = [marker for marker in required if marker not in text]
                 for marker, minimum in (
-                    ("[SYSCALL] spawn(", 2),
-                    ("[SYSCALL] exit(42) - Process terminating", 2),
-                    ("[SYSCALL] wait(", 2),
-                    (" -> 42", 2),
+                    ("[SYSCALL] spawn(", 4),
+                    ("[SYSCALL] exit(42) - Process terminating", 4),
+                    ("[SYSCALL] wait(", 4),
+                    (" -> 42", 4),
                 ):
                     if text.count(marker) < minimum:
                         missing.append(f"{marker} (expected {minimum} occurrences)")

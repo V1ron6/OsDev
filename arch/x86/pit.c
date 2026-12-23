@@ -92,6 +92,7 @@ static void pit_handler(uint8_t irq) {
 static uint32_t pit_frame_handler(uint8_t irq, irq_frame_t *frame) {
     (void)irq;
 
+    task_wake_sleeping(pit_ticks);
     task_reap_deferred();
     task_t *current = scheduler_current();
     if (!current) {
