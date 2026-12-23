@@ -44,7 +44,13 @@ Before graphics:
 
 ## Stage 2: Hardware and Input Foundation
 
-- Add a keyboard driver with scancode translation.
+**Status: Implemented.** PS/2 keyboard IRQ1 and mouse IRQ12 drivers are
+initialized, with US Set 1 scancode translation, modifier tracking, ring
+buffers, and 3-byte mouse packet parsing. Mouse event delivery and device
+ownership remain available for the graphics/window stages.
+
+- [x] Add a keyboard driver with scancode translation.
+- [x] Add a mouse or PS/2 pointing-device driver.
 - Add modifier, key-repeat, and compose-key handling.
 - Add a mouse or PS/2 pointing-device driver.
 - Define input events independent of the serial console.

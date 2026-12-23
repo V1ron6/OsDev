@@ -9,6 +9,7 @@
 #include "fs/registry.h"
 #include "kernel/task.h"
 #include "kernel/syscall.h"
+#include "keyboard.h"
 #include "x86.h"
 #include <string.h>
 
@@ -397,6 +398,29 @@ void console_init(void) {
 }
 
 void console_poll(void) {
+    keyboard_event_t key;
+    while (keyboard_poll(&key)) {
+        if (!key.pressed) {
+            continue;
+        }
+        if (key.ascii == '\r' || key.ascii == '\n') {
+            console_puts("\n");
+            console_execute();
+            console_length = 0;
+            console_prompt();
+        } else if (key.ascii == '\b') {
+            if (console_length > 0) {
+                console_length--;
+                vga_puts("\b \b");
+            }
+        } else if (key.ascii >= 0x20 && key.ascii <= 0x7E &&
+                   console_length < CONSOLE_LINE_LENGTH - 1) {
+            console_line[console_length++] = key.ascii;
+            serial_putc(key.ascii);
+            vga_putc(key.ascii);
+        }
+    }
+
     while (serial_received()) {
         char character = serial_getc();
         if (character == '\r' || character == '\n') {

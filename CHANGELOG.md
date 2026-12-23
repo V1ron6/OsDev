@@ -7,6 +7,13 @@ based on the repository history and the project progress reports.
 
 ### Added
 
+- Added PS/2 keyboard IRQ1 support with scancode Set 1 translation, modifier
+  tracking, an event ring buffer, and console input integration.
+- Added PS/2 mouse IRQ12 support with controller initialization and 3-byte
+  packet parsing for relative movement and button state.
+- Added `make test-keyboard` QEMU coverage for sending PS/2 keys and executing
+  `help` through the operator console.
+
 - Expanded the ring-3 smoke workload from two concurrent children to four
   concurrently queued children that sleep to exercise timer-driven overlap.
 - Updated smoke assertions to require four spawn, wait, exit-status, and

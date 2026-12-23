@@ -58,6 +58,8 @@ KERNEL_C_SOURCES = \
     $(KERNEL)/scheduler.c \
     $(DRIVERS)/vga.c \
     $(DRIVERS)/serial.c \
+    $(DRIVERS)/keyboard.c \
+    $(DRIVERS)/mouse.c \
 	$(DRIVERS)/ata.c \
     $(ARCH)/idt.c \
     $(ARCH)/isr.c \
@@ -95,6 +97,12 @@ smoke-image: $(MKDISK) $(USER_SMOKE)
 
 test-smoke: all user-smoke smoke-image
 	python3 tools/test_smoke.py
+
+test-keyboard: all
+	python3 tools/test_keyboard.py
+
+test-mouse: all
+	python3 tools/test_mouse.py
 
 $(USER_SMOKE): user/smoke.asm
 	@mkdir -p $(dir $@)
@@ -244,6 +252,8 @@ info:
 	@echo "  make disasm - Generate kernel disassembly"
 	@echo "  make smoke-image - Create a ByteFS image containing /bin/smoke"
 	@echo "  make test-smoke - Validate spawn argv, wait status, and console return"
+	@echo "  make test-keyboard - Validate PS/2 IRQ1 keyboard input"
+	@echo "  make test-mouse - Validate PS/2 IRQ12 mouse initialization"
 	@echo "  make clean  - Remove build artifacts"
 
-.PHONY: all run debug disasm smoke-image test-smoke clean info user-smoke
+.PHONY: all run debug disasm smoke-image test-smoke test-keyboard test-mouse clean info user-smoke

@@ -3,8 +3,7 @@
 **Updated**: 2026-12-23
 **Current ISO**: `output/bytebandit.iso`
 **Current phase**: Ring-3 spawn/wait and argument support are implemented and
-the expanded QEMU smoke test passes; broader Phase 4 runtime validation remains
-pending
+the expanded QEMU smoke test passes; Stage 2 PS/2 keyboard input is in progress
 
 ## Completed
 
