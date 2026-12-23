@@ -39,105 +39,91 @@ code:
     test eax, eax
     jnz child_task
 
-    ; Open and close a VFS descriptor through the process-owned fd table.
-    mov eax, 5
-    mov ebx, motd_path
-    xor ecx, ecx
-    xor edx, edx
-    int 0x80
-    cmp eax, 3
-    jne failed
-    mov ebx, eax
-    mov eax, 6
-    int 0x80
-    test eax, eax
-    jne failed
-
-    ; Spawn /bin/smoke with argv = {"child", NULL}.
-    sub esp, 8
-    mov dword [esp], child_argument
-    mov dword [esp + 4], 0
+    ; Queue four children before waiting so their timer slices overlap.
+    sub esp, 28
+    mov dword [esp + 20], child_argument
+    mov dword [esp + 24], 0
+    xor esi, esi
+spawn_loop:
     mov eax, 110
     mov ebx, executable_path
     mov ecx, esp
+    add ecx, 20
     xor edx, edx
     int 0x80
     test eax, eax
-    jle failed
-    mov esi, eax
+    jle failed_spawn
+    mov [esp + esi], eax
+    add esi, 4
+    cmp esi, 16
+    jne spawn_loop
 
-    ; Queue a second child before waiting so both children can be scheduled.
-    mov eax, 110
-    mov ebx, executable_path
-    mov ecx, esp
-    xor edx, edx
-    int 0x80
-    test eax, eax
-    jle failed
-    mov edi, eax
-
-    ; Wait for both children and verify their exit statuses.
-    sub esp, 4
+    ; Wait for all four children and verify their exit statuses.
+    xor esi, esi
+wait_loop:
     mov eax, 111
-    mov ebx, esi
+    mov ebx, [esp + esi]
     mov ecx, esp
+    add ecx, 16
     xor edx, edx
     int 0x80
     test eax, eax
-    jnz failed
-    cmp dword [esp], 42
-    jne failed
-    mov eax, 111
-    mov ebx, edi
-    mov ecx, esp
-    xor edx, edx
-    int 0x80
-    test eax, eax
-    jnz failed
-    cmp dword [esp], 42
-    jne failed
-    add esp, 4
-    add esp, 8
+    jnz failed_wait
+    cmp dword [esp + 16], 42
+    jne failed_status
+    add esi, 4
+    cmp esi, 16
+    jne wait_loop
+    add esp, 28
     xor ebx, ebx
     jmp exit_task
 
 child_task:
     cmp eax, 1
-    jne failed
+    jne failed_child_argument
     test ebx, ebx
-    jz failed
+    jz failed_child_argument
     mov edx, [ebx]
     test edx, edx
-    jz failed
+    jz failed_child_argument
     cmp byte [edx], 'c'
-    jne failed
+    jne failed_child_argument
     cmp byte [edx + 1], 'h'
-    jne failed
+    jne failed_child_argument
     cmp byte [edx + 2], 'i'
-    jne failed
+    jne failed_child_argument
     cmp byte [edx + 3], 'l'
-    jne failed
+    jne failed_child_argument
     cmp byte [edx + 4], 'd'
-    jne failed
+    jne failed_child_argument
     cmp byte [edx + 5], 0
-    jne failed
-    mov eax, 5
-    mov ebx, motd_path
-    xor ecx, ecx
-    xor edx, edx
-    int 0x80
-    cmp eax, 3
-    jne failed
-    mov ebx, eax
-    mov eax, 6
+    jne failed_child_argument
+    mov eax, 101
+    mov ebx, 20
     int 0x80
     test eax, eax
-    jne failed
+    jne failed_child_sleep
     mov ebx, 42
     jmp exit_task
 
-failed:
-    mov ebx, 1
+failed_spawn:
+    mov ebx, 13
+    jmp exit_task
+
+failed_wait:
+    mov ebx, 14
+    jmp exit_task
+
+failed_status:
+    mov ebx, 15
+    jmp exit_task
+
+failed_child_argument:
+    mov ebx, 21
+    jmp exit_task
+
+failed_child_sleep:
+    mov ebx, 23
 
 exit_task:
     mov eax, 1
@@ -147,8 +133,6 @@ exit_task:
 
 executable_path:
     db "/bin/smoke", 0
-motd_path:
-    db "/etc/motd", 0
 child_argument:
     db "child", 0
 

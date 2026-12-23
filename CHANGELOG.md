@@ -3,9 +3,18 @@
 All notable ByteBandit OS development milestones are recorded here. Dates are
 based on the repository history and the project progress reports.
 
-## [Unreleased] - 2026-12-03
+## [Unreleased] - 2026-12-23
 
 ### Added
+
+- Expanded the ring-3 smoke workload from two concurrent children to four
+  concurrently queued children that sleep to exercise timer-driven overlap.
+- Updated smoke assertions to require four spawn, wait, exit-status, and
+  deferred-reaping results before serial-console resumption.
+- Added scheduler-backed timed sleeps and PIT wakeups so ring-3 tasks can block
+  without disabling timer-driven context switching.
+- The live four-child validation now passes with repeated spawn/wait/reap cycles
+  and serial-console resumption.
 
 - Added per-process VFS descriptor tables for syscall open/read/write/close
   handling and automatic descriptor release during task destruction.

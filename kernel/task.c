@@ -15,6 +15,7 @@
 #include "serial.h"
 #include "fs/elf.h"
 #include "fs/vfs.h"
+#include "arch/x86/pit.h"
 #include <string.h>
 
 #define TASK_USER_STACK_BOTTOM 0xBFFFE000u
@@ -74,6 +75,8 @@ task_t *task_create(const char *name, uint32_t entry_point, uint32_t flags) {
     task->created_time = 0;  /* TODO: get current tick */
     task->exit_code = 0;
     task->queued = false;
+    task->sleeping = false;
+    task->wake_tick = 0;
     for (uint32_t i = 0; i < BB_FD_TABLE_SIZE; i++) {
         task->fd_table[i] = -1;
     }
@@ -398,6 +401,32 @@ void task_reap(task_t *task) {
 
     task->state = TASK_STATE_DEAD;
     task_destroy(task);
+}
+
+void task_sleep(task_t *task, uint32_t milliseconds) {
+    uint32_t ticks = (milliseconds + 9) / 10;
+
+    if (task == NULL) {
+        return;
+    }
+    if (ticks == 0) {
+        ticks = 1;
+    }
+    task->sleeping = true;
+    task->wake_tick = pit_get_ticks() + ticks;
+    scheduler_block(task, "sleep");
+}
+
+void task_wake_sleeping(uint32_t current_tick) {
+    for (uint32_t i = 0; i < TASK_MAX_COUNT; i++) {
+        task_t *task = task_registry[i];
+        if (task != NULL && task->sleeping &&
+            (int32_t)(current_tick - task->wake_tick) >= 0) {
+            task->sleeping = false;
+            task->wake_tick = 0;
+            scheduler_unblock(task);
+        }
+    }
 }
 
 void task_reap_deferred(void) {
