@@ -13,6 +13,8 @@
 #include "kernel.h"
 #include "vga.h"
 #include "serial.h"
+#include "keyboard.h"
+#include "mouse.h"
 #include "idt.h"
 #include "pic.h"
 #include "irq.h"
@@ -167,6 +169,10 @@ void kernel_main(void) {
         vga_puts("[12/12] Initializing PIT timer for preemptive multitasking...\n");
         pit_init();
         vga_puts("        [OK] PIT enabled (100 Hz, task switching active)\n\n");
+        keyboard_init();
+        vga_puts("        [OK] PS/2 keyboard IRQ1 ready\n\n");
+        mouse_init();
+        vga_puts("        [OK] PS/2 mouse IRQ12 ready\n\n");
     
     /* Bootstrap complete - display status */
     vga_puts("Bootstrap complete\n\n");
